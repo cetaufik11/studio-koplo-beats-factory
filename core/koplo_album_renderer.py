@@ -541,19 +541,19 @@ def render_koplo_album_video(
     lines.append(f"file '{last_esc}'")
     concat_txt.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
-    # Live Audio-Reactive Frequency Bar Equalizer (chunky glowing LED bars inside #viz-frame at x=98, y=718)
-    # Using s=249x188 scaled 4x nearest-neighbor -> bold club LED bars + 3x faster CPU render!
-    # Plus seamless glowing album progress bar (1040x12 along #prog-rail at x=76, y=948) with [lmask]!
+    # Zero-RAM left edge mask cropped directly from deck_01.png (avoids FFmpeg split=2 frame buffering on 1-hour renders!)
+    mask_png = work_dir / "_left_rail_mask.png"
+    Image.open(deck_pngs[0]).convert("RGB").crop((0, 944, 76, 964)).save(mask_png, "PNG")
+
     fc = (
-        f"[0:v]fps={fps},format=yuv420p,split=2[vbase][vmasksrc];"
-        f"[vmasksrc]crop=76:20:0:944[lmask];"
+        f"[0:v]fps={fps},format=yuv420p[vbase];"
         f"[1:a]aformat=channel_layouts=stereo,"
         f"showfreqs=s=249x188:mode=bar:fscale=log:ascale=log:win_size=512:averaging=2:colors=0xFFE066|0xFF6B2B,"
         f"scale=996:188:flags=neighbor,fps={fps},format=rgba,colorkey=0x000000:0.06:0.06,colorchannelmixer=aa=0.96[spec];"
         f"color=c=0xFFE066:s=1040x12:r={fps}:d={total_dur:.3f},format=rgba[pbar];"
         f"[vbase][spec]overlay=x=98:y=718:shortest=1[v1];"
         f"[v1][pbar]overlay=x='76 - 1040 + 1040*(t/{total_dur:.3f})':y=948:shortest=1[v2];"
-        f"[v2][lmask]overlay=x=0:y=944:shortest=1,format=yuv420p[vout]"
+        f"[v2][2:v]overlay=x=0:y=944:shortest=1,format=yuv420p[vout]"
     )
 
     t0 = time.time()
@@ -562,16 +562,18 @@ def render_koplo_album_video(
         "ffmpeg", "-y",
         "-f", "concat", "-safe", "0", "-i", str(concat_txt),
         "-i", str(master_audio),
+        "-loop", "1", "-framerate", str(fps), "-i", str(mask_png),
         "-filter_complex", fc,
         "-map", "[vout]", "-map", "1:a",
         "-c:v", "libx264", "-profile:v", "main", "-level:v", "4.0",
-        "-preset", "veryfast", "-crf", "22", "-r", str(fps), "-pix_fmt", "yuv420p",
+        "-preset", "superfast", "-crf", "23", "-r", str(fps), "-pix_fmt", "yuv420p",
         "-c:a", "aac", "-ar", "48000", "-ac", "2", "-b:a", "192k",
         "-shortest", "-movflags", "+faststart",
         str(out_mp4),
     ]
     res = subprocess.run(cmd, capture_output=True, text=True)
     concat_txt.unlink(missing_ok=True)
+    mask_png.unlink(missing_ok=True)
     if res.returncode != 0:
         raise RuntimeError("FFmpeg Koplo Album render error:\n" + res.stderr[-1800:])
     sz_mb = out_mp4.stat().st_size / (1024 * 1024)
