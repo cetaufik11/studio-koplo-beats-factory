@@ -1,0 +1,25 @@
+# Secrets, Credentials & Local Account Scripts (NEVER commit!)
+token.json
+client_secret.json
+hf_token.txt
+gemini_keys.json
+channel_info.json
+auth_new_channel.py
+.env
+
+# Generated media & temp outputs
+output_demo/
+output_horeg_demo/
+output_acestep_demo/
+output_albums/
+input_songs/*.wav
+input_songs/*.mp3
+input_songs/*.flac
+input_songs/*.m4a
+input_songs/_raw/
+*.mp4
+*.mp3
+*.wav
+*.flac
+__pycache__/
+*.pyc
