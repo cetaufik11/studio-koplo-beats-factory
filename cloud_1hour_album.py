@@ -181,6 +181,8 @@ def cmd_shard(args):
     from acestep.llm_inference import LLMHandler
     from acestep.inference import GenerationParams, GenerationConfig, generate_music
     from acestep.model_downloader import ensure_lm_model
+    import acestep.core.generation.handler.generate_music_execute as gme
+    gme._DEFAULT_GENERATION_TIMEOUT = 2400  # 40-min safe timeout for CPU runners!
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
     dit_handler = AceStepHandler()

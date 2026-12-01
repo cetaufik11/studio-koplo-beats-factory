@@ -1,20 +1,20 @@
-name: Produce & Publish 1-Hour Full Album Koplo (8x Parallel Cloud Factory)
+name: Produce & Publish 1-Hour Full Album Koplo (20x Parallel Cloud Factory)
 
 on:
   workflow_dispatch:
     inputs:
       num_tracks:
-        description: "Jumlah lagu unik (16 lagu x 230 detik = ~60 menit / 1 JAM penuh!)"
+        description: "Jumlah lagu unik (20 lagu x 185 detik = ~60,5 menit / 1 JAM penuh!)"
         required: false
-        default: "16"
+        default: "20"
       track_sec:
-        description: "Durasi per lagu dalam detik (230 detik = 3 menit 50 detik)"
+        description: "Durasi per lagu dalam detik (185 detik = 3 menit 5 detik)"
         required: false
-        default: "230"
+        default: "185"
       use_lm:
-        description: "Aktifkan 5Hz-LM-0.6B planner (melodi & vokal lebih natural)"
+        description: "Aktifkan 5Hz-LM-0.6B planner (true = melodi makin natural, false = lebih cepat)"
         required: false
-        default: "true"
+        default: "false"
       upload_youtube:
         description: "Auto-upload ke YouTube channel studio koplo beats (true/false)"
         required: false
@@ -44,14 +44,14 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install --no-cache-dir google-genai httpx
-      - name: Plan 1-Hour 16-Track Viral Koplo Album
+      - name: Plan 1-Hour 20-Track Viral Koplo Album
         env:
           GEMINI_API_KEYS_JSON: ${{ secrets.GEMINI_API_KEYS_JSON }}
         run: |
           python cloud_1hour_album.py plan \
             --plan-json album_plan.json \
-            --num-tracks "${{ inputs.num_tracks || '16' }}" \
-            --track-sec "${{ inputs.track_sec || '230' }}" \
+            --num-tracks "${{ inputs.num_tracks || '20' }}" \
+            --track-sec "${{ inputs.track_sec || '185' }}" \
             --title "${{ inputs.custom_title || '' }}"
       - uses: actions/upload-artifact@v4
         with:
@@ -66,7 +66,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
     steps:
       - name: Free disk space (~20 GB)
         run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
@@ -107,11 +107,11 @@ jobs:
       - name: Generate & 6-Stage Auto-Master Shard ${{ matrix.shard }}
         run: |
           LM_FLAG=""
-          if [ "${{ inputs.use_lm || 'true' }}" = "true" ]; then LM_FLAG="--use-lm"; fi
+          if [ "${{ inputs.use_lm || 'false' }}" = "true" ]; then LM_FLAG="--use-lm"; fi
           python cloud_1hour_album.py shard \
             --plan-json album_plan.json \
             --shard-index "${{ matrix.shard }}" \
-            --total-shards 16 \
+            --total-shards 20 \
             --acestep-root /tmp/ACE-Step-1.5 \
             --out-dir shard_out \
             $LM_FLAG
@@ -135,7 +135,7 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Download album plan & all 8 track shards
+      - name: Download album plan & all 20 track shards
         uses: actions/download-artifact@v4
         with:
           pattern: "*${{ github.run_id }}*"
@@ -178,12 +178,11 @@ jobs:
             git diff --staged --quiet || (git commit -m "Record published 1-hour Koplo album in history" && git push)
           fi
 
-      - name: Upload 1-Hour Album Thumbnail & Description (and MP4 if longUploads pending)
+      - name: Upload 1-Hour Album Thumbnail & Description
         uses: actions/upload-artifact@v4
         with:
           name: studio-koplo-1hour-album-${{ github.run_number }}
           path: |
             final_album_out/*_thumb.jpg
             final_album_out/youtube_description.txt
-            final_album_out/*_1080p.mp4
           retention-days: 7

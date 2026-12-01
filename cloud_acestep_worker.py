@@ -279,6 +279,8 @@ def main():
     from acestep.llm_inference import LLMHandler
     from acestep.inference import GenerationParams, GenerationConfig, generate_music
     from acestep.model_downloader import ensure_lm_model
+    import acestep.core.generation.handler.generate_music_execute as gme
+    gme._DEFAULT_GENERATION_TIMEOUT = 2400
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
     print(f"🚀 Memuat ACE-Step 1.5 Turbo di device={device} (threads={torch.get_num_threads()})...", flush=True)
