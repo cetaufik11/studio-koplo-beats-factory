@@ -409,10 +409,25 @@ def cmd_assemble(args):
                 media = MediaFileUpload(str(out_mp4), chunksize=16 * 1024 * 1024, resumable=True, mimetype="video/mp4")
                 req = yt.videos().insert(part="snippet,status", body=body, media_body=media)
                 resp = None
+                chunk_retries = 0
                 while resp is None:
-                    status, resp = req.next_chunk()
-                    if status:
-                        print(f"     Upload: {int(status.progress() * 100)}%", flush=True)
+                    try:
+                        status, resp = req.next_chunk()
+                        chunk_retries = 0
+                        if status:
+                            print(f"     Upload: {int(status.progress() * 100)}%", flush=True)
+                    except Exception as up_err:
+                        chunk_retries += 1
+                        if chunk_retries > 6:
+                            _notify_telegram(
+                                f"⚠️ Upload YouTube tertunda setelah 6x retry ({str(up_err)[:180]}). "
+                                f"File MP4 1 Jam ({sz_mb:.1f} MB) tersimpan aman di GitHub Artifact!",
+                                thumb_jpg,
+                            )
+                            raise
+                        wait_s = min(60, 4 * (2 ** (chunk_retries - 1)))
+                        print(f"  ⚠️ Gangguan jaringan upload (retry {chunk_retries}/6 dalam {wait_s}s): {str(up_err)[:120]}", flush=True)
+                        time.sleep(wait_s)
                 vid_id = resp["id"]
                 print(f"  ✅ LIVE ON YOUTUBE: https://youtu.be/{vid_id}", flush=True)
                 if thumb_jpg.exists():

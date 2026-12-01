@@ -179,6 +179,7 @@ jobs:
           fi
 
       - name: Upload 1-Hour Album Thumbnail & Description
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: studio-koplo-1hour-album-${{ github.run_number }}
