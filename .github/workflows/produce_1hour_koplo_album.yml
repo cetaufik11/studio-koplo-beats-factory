@@ -66,7 +66,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
     steps:
       - name: Free disk space (~20 GB)
         run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
@@ -111,7 +111,7 @@ jobs:
           python cloud_1hour_album.py shard \
             --plan-json album_plan.json \
             --shard-index "${{ matrix.shard }}" \
-            --total-shards 8 \
+            --total-shards 16 \
             --acestep-root /tmp/ACE-Step-1.5 \
             --out-dir shard_out \
             $LM_FLAG
