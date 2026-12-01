@@ -1,0 +1,189 @@
+name: Produce & Publish 1-Hour Full Album Koplo (8x Parallel Cloud Factory)
+
+on:
+  workflow_dispatch:
+    inputs:
+      num_tracks:
+        description: "Jumlah lagu unik (16 lagu x 230 detik = ~60 menit / 1 JAM penuh!)"
+        required: false
+        default: "16"
+      track_sec:
+        description: "Durasi per lagu dalam detik (230 detik = 3 menit 50 detik)"
+        required: false
+        default: "230"
+      use_lm:
+        description: "Aktifkan 5Hz-LM-0.6B planner (melodi & vokal lebih natural)"
+        required: false
+        default: "true"
+      upload_youtube:
+        description: "Auto-upload ke YouTube channel studio koplo beats (true/false)"
+        required: false
+        default: "true"
+      privacy:
+        description: "Status upload YouTube (public / unlisted / private)"
+        required: false
+        default: "public"
+      custom_title:
+        description: "Judul album kustom (opsional, kosongkan = otomatis)"
+        required: false
+        default: ""
+  schedule:
+    # Jadwal otomatis 3x seminggu (Senin, Rabu, Jumat jam 17:17 WIB = 10:17 UTC)
+    - cron: "17 10 * * 1,3,5"
+
+permissions:
+  contents: write
+
+jobs:
+  plan_album:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install --no-cache-dir google-genai httpx
+      - name: Plan 1-Hour 16-Track Viral Koplo Album
+        env:
+          GEMINI_API_KEYS_JSON: ${{ secrets.GEMINI_API_KEYS_JSON }}
+        run: |
+          python cloud_1hour_album.py plan \
+            --plan-json album_plan.json \
+            --num-tracks "${{ inputs.num_tracks || '16' }}" \
+            --track-sec "${{ inputs.track_sec || '230' }}" \
+            --title "${{ inputs.custom_title || '' }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: album-plan-${{ github.run_id }}
+          path: album_plan.json
+          retention-days: 3
+
+  generate_tracks:
+    needs: plan_album
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - name: Free disk space (~20 GB)
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: album-plan-${{ github.run_id }}
+          path: .
+
+      - name: Clone ACE-Step 1.5
+        run: git clone --depth 1 https://github.com/ACE-Step/ACE-Step-1.5.git /tmp/ACE-Step-1.5
+
+      - name: Restore ACE-Step 1.5 Checkpoints Cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            /tmp/ACE-Step-1.5/checkpoints
+            ~/.cache/huggingface
+          key: acestep-15-turbo-lm06b-v2
+          restore-keys: |
+            acestep-15-turbo-lm06b-
+
+      - name: Install lightweight CPU PyTorch & ACE-Step deps
+        run: |
+          python -m pip install --upgrade pip "setuptools<72"
+          pip install --no-cache-dir torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cpu
+          pip install --no-cache-dir \
+            "transformers>=4.51.0,<4.58.0" "diffusers>=0.37.0" "accelerate>=1.12.0" \
+            scipy soundfile loguru einops numba vector-quantize-pytorch toml \
+            pywavelets pytorch-wavelets huggingface_hub httpx google-genai peft tqdm psutil
+          pip install --no-deps -e /tmp/ACE-Step-1.5
+
+      - name: Generate & 6-Stage Auto-Master Shard ${{ matrix.shard }}
+        run: |
+          LM_FLAG=""
+          if [ "${{ inputs.use_lm || 'true' }}" = "true" ]; then LM_FLAG="--use-lm"; fi
+          python cloud_1hour_album.py shard \
+            --plan-json album_plan.json \
+            --shard-index "${{ matrix.shard }}" \
+            --total-shards 8 \
+            --acestep-root /tmp/ACE-Step-1.5 \
+            --out-dir shard_out \
+            $LM_FLAG
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: koplo-shard-${{ github.run_id }}-${{ matrix.shard }}
+          path: shard_out/track_*_master.mp3
+          retention-days: 3
+
+  assemble_and_publish:
+    needs: [plan_album, generate_tracks]
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Free disk space (~20 GB)
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Download album plan & all 8 track shards
+        uses: actions/download-artifact@v4
+        with:
+          pattern: "*${{ github.run_id }}*"
+          path: collected_artifacts
+
+      - name: Install Renderer, Playwright & YouTube Upload dependencies
+        run: |
+          pip install --no-cache-dir httpx pillow playwright google-genai google-api-python-client google-auth-oauthlib google-auth-httplib2 edge-tts
+          python -m playwright install chromium --with-deps
+
+      - name: Restore YouTube OAuth Credentials from Secrets
+        env:
+          TOKEN_BASE64: ${{ secrets.TOKEN_BASE64 }}
+          CLIENT_SECRET_BASE64: ${{ secrets.CLIENT_SECRET_BASE64 }}
+        run: python setup_credentials.py
+
+      - name: Assemble 1-Hour 1080p Album Video + Live Equalizer + Publish
+        env:
+          GEMINI_API_KEYS_JSON: ${{ secrets.GEMINI_API_KEYS_JSON }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          PLAN_FILE=$(find collected_artifacts -name "album_plan.json" | head -n 1)
+          UP_FLAG=""
+          if [ "${{ inputs.upload_youtube || 'true' }}" = "true" ]; then UP_FLAG="--upload"; fi
+          python cloud_1hour_album.py assemble \
+            --plan-json "$PLAN_FILE" \
+            --tracks-dir collected_artifacts \
+            --out-dir final_album_out \
+            --fps 12 \
+            --privacy "${{ inputs.privacy || 'public' }}" \
+            $UP_FLAG
+
+      - name: Save updated album_history.json back to repo
+        run: |
+          if [ -f album_history.json ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git add album_history.json
+            git diff --staged --quiet || (git commit -m "Record published 1-hour Koplo album in history" && git push)
+          fi
+
+      - name: Upload 1-Hour Album Thumbnail & Description (and MP4 if longUploads pending)
+        uses: actions/upload-artifact@v4
+        with:
+          name: studio-koplo-1hour-album-${{ github.run_number }}
+          path: |
+            final_album_out/*_thumb.jpg
+            final_album_out/youtube_description.txt
+            final_album_out/*_1080p.mp4
+          retention-days: 7

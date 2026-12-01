@@ -1,0 +1,480 @@
+"""
+Studio Koplo Beats — 1-Hour Full Album Parallel Cloud Orchestrator (16 Unique Viral Koplo Vocal Tracks!)
+Designed for GitHub Actions Parallel Matrix (FREE unlimited minutes on public repo!):
+  - Phase 1 (`plan`): Plans a 100% fresh 16-track 1-Hour Viral Koplo Jawa Album via Gemini Flash (zero repeats via album_history.json)
+  - Phase 2 (`shard`): Runs on 8 parallel runners (2 tracks per runner, ~230s each) with ACE-Step 1.5 Turbo + optional 5Hz-LM-0.6B
+    + 6-Stage Studio Koplo Auto-Mastering (-13.5 LUFS)
+  - Phase 3 (`assemble`): Stitches all 16 tracks with smooth 3.5s equal-power DJ crossfades (~60 full minutes!),
+    adds energetic Indonesian DJ Host Intro, renders 16 paginated 1920x1080 Studio Decks + Live Bass Spectrum Equalizer +
+    High-CTR 1280x720 Thumbnail + exact `00:00` 16-track YouTube Chapters, and publishes to `studio koplo beats`!
+"""
+
+import argparse
+import json
+import os
+import random
+import re
+import subprocess
+import sys
+import time
+from pathlib import Path
+import httpx
+
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+if hasattr(sys.stderr, "reconfigure"):
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+
+PROJECT_ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(PROJECT_ROOT))
+
+from cloud_acestep_worker import VIRAL_KOPLO_THEMES, THEME_ORDER
+from core.koplo_mastering_engine import master_single_ai_track, stitch_mastered_album
+from core.koplo_album_renderer import (
+    fetch_album_backdrops,
+    fmt_mmss,
+    render_deck_cards_and_thumbnail,
+    render_koplo_album_video,
+)
+from core.lyria_koplo_engine import generate_dj_host_intro_wav, load_gemini_keys
+
+ALBUM_CONCEPTS = [
+    ("KOPLO JAWA VIRAL", "1 JAM FULL BASS", "Koplo Jawa Viral 2026 | Full Album 1 Jam Nonstop Gaya Negoro Angin & Ambyar Terbaru"),
+    ("KOPLO AMBYAR 2026", "NONSTOP 1 JAM", "Full Album Koplo Jawa Ambyar 2026 | 1 Jam Nonstop Teman Kerja, Nyetir & Santai"),
+    ("DJ KOPLO JAWA", "SLOW BASS 1 JAM", "DJ Koplo Jawa Slow Bass 1 Jam Nonstop 2026 | Lagu Jawa Viral Paling Enak Didengar"),
+    ("POP JAWA KOPLO", "FULL ALBUM 1 JAM", "Pop Jawa Campursari Koplo 2026 | Full Album 1 Jam Nonstop Bikin Adem & Goyang"),
+    ("KOPLO PERANTAUAN", "1 JAM NONSTOP", "Full Album Koplo Jawa Anak Rantau 2026 | 1 Jam Nonstop Rindu Kampung & Semangat Kerja"),
+]
+
+
+def _notify_telegram(text: str, photo_path: Path | None = None):
+    token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+    chat_id = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
+    if not token or not chat_id:
+        return
+    try:
+        with httpx.Client(timeout=60.0) as client:
+            if photo_path and photo_path.exists():
+                with photo_path.open("rb") as pf:
+                    client.post(
+                        f"https://api.telegram.org/bot{token}/sendPhoto",
+                        data={"chat_id": chat_id, "caption": text[:1000]},
+                        files={"photo": (photo_path.name, pf, "image/jpeg")},
+                    )
+            else:
+                client.post(
+                    f"https://api.telegram.org/bot{token}/sendMessage",
+                    data={"chat_id": chat_id, "text": text[:4000]},
+                )
+    except Exception as e:
+        print(f"  ⚠️ Telegram notify err: {e}", flush=True)
+
+
+def _plan_single_track_gemini(idx: int, theme_key: str, used_titles: list[str], keys: list[str]) -> dict:
+    cfg = VIRAL_KOPLO_THEMES[theme_key]
+    bpm = cfg["bpm"] + random.choice([-2, 0, 2])
+    if keys:
+        from google import genai
+        from google.genai import types
+
+        avoid = ", ".join(used_titles[-20:])
+        prompt = (
+            f"Buat 1 lagu 100% ORIGINAL bergaya {cfg['mood']} untuk Full Album 1 Jam channel YouTube 'Studio Koplo Beats'.\n"
+            f"Jangan ulangi judul ini: {avoid}\n"
+            "PENTING: Jangan menyalin lirik lagu berhak cipta! Buat lirik & judul 100% BARU yang super relate, "
+            "emosional, catchy seperti lagu Koplo Jawa viral TikTok (campuran Bahasa Indonesia & Jawa ringan yang mudah dinyanyikan).\n"
+            "Kembalikan HANYA JSON valid:\n"
+            '{"title": "Judul Keren 2-4 Kata (Jawa/Indo)", '
+            '"style_extra": "3-5 keyword instrumen/vokal tambahan Bahasa Inggris", '
+            '"lyrics": "Lirik lengkap berdurasi 3.5-4 menit format: [verse] 4 baris, [chorus] 4-6 baris super catchy, '
+            '[verse] 4 baris, [chorus] 4-6 baris, [bridge] 4 baris, [chorus] 4-6 baris."}'
+        )
+        for model_name in ("gemini-2.5-flash", "gemini-2.5-flash-lite"):
+            for k in keys[:3]:
+                try:
+                    c = genai.Client(api_key=k, http_options={"api_version": "v1beta", "timeout": 25000})
+                    r = c.models.generate_content(
+                        model=model_name,
+                        contents=prompt,
+                        config=types.GenerateContentConfig(response_mime_type="application/json"),
+                    )
+                    raw = re.sub(r"^```(?:json)?\s*|\s*```$", "", (r.text or "").strip())
+                    d = json.loads(raw)
+                    if d.get("title") and d.get("lyrics"):
+                        return {
+                            "index": idx + 1,
+                            "theme": theme_key,
+                            "title": d["title"].strip(),
+                            "subtitle": f"Koplo Jawa Original · {bpm} BPM",
+                            "mood": cfg["mood"],
+                            "bpm": bpm,
+                            "style": f"{cfg['style']}, {d.get('style_extra', '')}, {bpm} bpm",
+                            "lyrics": d["lyrics"].strip(),
+                        }
+                except Exception as e:
+                    print(f"  ⚠️ Track {idx+1} planner retry ({model_name}): {str(e)[:70]}", flush=True)
+
+    return {
+        "index": idx + 1,
+        "theme": theme_key,
+        "title": f"{cfg['default_title']} Pt. {idx + 1}",
+        "subtitle": f"Koplo Jawa Original · {bpm} BPM",
+        "mood": cfg["mood"],
+        "bpm": bpm,
+        "style": f"{cfg['style']}, {bpm} bpm",
+        "lyrics": cfg["default_lyrics"].strip(),
+    }
+
+
+def cmd_plan(args):
+    out_json = Path(args.plan_json)
+    out_json.parent.mkdir(parents=True, exist_ok=True)
+
+    hist_p = PROJECT_ROOT / "album_history.json"
+    history = json.loads(hist_p.read_text(encoding="utf-8")) if hist_p.exists() else []
+    vol_num = len(history) + 1
+    c_line1, c_line2, c_yt = ALBUM_CONCEPTS[(vol_num - 1) % len(ALBUM_CONCEPTS)]
+    yt_title = args.title.strip() if args.title.strip() else f"{c_yt} (Vol. {vol_num})"
+
+    keys = load_gemini_keys()
+    used_titles = [t for h in history for t in h.get("track_titles", [])]
+    tracks = []
+    for i in range(args.num_tracks):
+        t_key = THEME_ORDER[i % len(THEME_ORDER)]
+        tr = _plan_single_track_gemini(i, t_key, used_titles, keys)
+        used_titles.append(tr["title"])
+        tracks.append(tr)
+        print(f"  📝 Track {i+1:02d}/{args.num_tracks}: {tr['title']} ({tr['bpm']} BPM · {t_key})", flush=True)
+
+    palettes = ("gold_crimson", "amber_violet", "royal_gold", "neon_emerald")
+    plan = {
+        "vol_num": vol_num,
+        "album_slug": f"koplo_1jam_vol{vol_num:02d}_{int(time.time())}",
+        "album_title": yt_title.split("|")[0].strip(),
+        "yt_title": yt_title,
+        "thumb_kicker": "FULL ALBUM 1 JAM",
+        "thumb_main_1": c_line1,
+        "thumb_main_2": c_line2,
+        "thumb_badge": f"{args.num_tracks} LAGU VIRAL NONSTOP",
+        "palette": palettes[(vol_num - 1) % len(palettes)],
+        "track_duration_sec": int(args.track_sec),
+        "dj_intro_script": (
+            f"Selamat datang di Studio Koplo Beats! Nikmati full album 1 jam nonstop {yt_title.split('|')[0].strip()} "
+            "dengan kualitas audio mastering studio terbaik. Tulis kota asal dan lagu favoritmu di kolom komentar ya!"
+        ),
+        "tracks": tracks,
+    }
+    out_json.write_text(json.dumps(plan, indent=2, ensure_ascii=False), encoding="utf-8")
+    print(f"✅ Album Plan Vol.{vol_num} siap: {len(tracks)} track (~{len(tracks)*args.track_sec/60:.1f} menit) -> {out_json}", flush=True)
+
+
+def cmd_shard(args):
+    import torch
+    plan = json.loads(Path(args.plan_json).read_text(encoding="utf-8"))
+    tracks = plan["tracks"]
+    dur_sec = float(plan.get("track_duration_sec", 230))
+
+    # Split tracks cleanly across total_shards
+    my_tracks = [tr for idx, tr in enumerate(tracks) if idx % args.total_shards == args.shard_index]
+    print(f"⚙️ Shard {args.shard_index}/{args.total_shards}: kebagian {len(my_tracks)} track ({[t['index'] for t in my_tracks]})", flush=True)
+    if not my_tracks:
+        return
+
+    acestep_root = Path(args.acestep_root).resolve()
+    sys.path.insert(0, str(acestep_root))
+
+    from acestep.handler import AceStepHandler
+    from acestep.llm_inference import LLMHandler
+    from acestep.inference import GenerationParams, GenerationConfig, generate_music
+    from acestep.model_downloader import ensure_lm_model
+
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    dit_handler = AceStepHandler()
+    status_msg, ok = dit_handler.initialize_service(
+        project_root=str(acestep_root),
+        config_path="acestep-v15-turbo",
+        device=device,
+    )
+    print(f"  🎹 DiT init ({device}): ok={ok}", flush=True)
+    if not ok:
+        raise RuntimeError(f"DiT init gagal: {status_msg}")
+
+    llm_handler = LLMHandler()
+    thinking_enabled = False
+    if args.use_lm:
+        try:
+            ckpt_dir = acestep_root / "checkpoints"
+            dl_ok, _ = ensure_lm_model("acestep-5Hz-lm-0.6B", checkpoints_dir=ckpt_dir)
+            if dl_ok:
+                _, lm_ok = llm_handler.initialize(
+                    checkpoint_dir=str(ckpt_dir),
+                    lm_model_path="acestep-5Hz-lm-0.6B",
+                    backend="pt",
+                    device=device,
+                )
+                thinking_enabled = bool(lm_ok)
+                print(f"  🧠 5Hz-LM-0.6B aktif: {thinking_enabled}", flush=True)
+        except Exception as e:
+            print(f"  ⚠️ 5Hz-LM fallback DiT-only: {str(e)[:90]}", flush=True)
+
+    out_dir = Path(args.out_dir).resolve()
+    raw_dir = out_dir / "_raw"
+    raw_dir.mkdir(parents=True, exist_ok=True)
+
+    for tr in my_tracks:
+        t0 = time.time()
+        idx = int(tr["index"])
+        print(f"\n🎵 [Shard {args.shard_index}] Generating Track {idx:02d}: '{tr['title']}' ({tr['bpm']} BPM, {dur_sec:.0f}s, LM={thinking_enabled})...", flush=True)
+        params = GenerationParams(
+            caption=tr["style"],
+            lyrics=tr["lyrics"],
+            vocal_language="id",
+            bpm=int(tr["bpm"]),
+            duration=dur_sec,
+            inference_steps=8,
+            thinking=thinking_enabled,
+            use_cot_caption=False,
+        )
+        cfg = GenerationConfig(batch_size=1, use_random_seed=True, audio_format="wav")
+        res = generate_music(dit_handler, llm_handler, params, cfg, save_dir=str(raw_dir))
+        if not res.success or not res.audios:
+            raise RuntimeError(f"Track {idx:02d} gagal: {res.error}")
+
+        raw_p = Path(res.audios[0]["path"])
+        master_wav = out_dir / f"track_{idx:02d}_master.wav"
+        stats = master_single_ai_track(raw_p, master_wav, preset="koplo_vocal")
+
+        # Export 256k studio MP3 for compact fast shard artifact transfer (~7 MB/track vs 40 MB WAV)
+        master_mp3 = out_dir / f"track_{idx:02d}_master.mp3"
+        subprocess.run(
+            ["ffmpeg", "-y", "-i", str(master_wav), "-c:a", "libmp3lame", "-b:a", "256k", "-ar", "48000", "-ac", "2", str(master_mp3)],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True,
+        )
+        master_wav.unlink(missing_ok=True)
+        raw_p.unlink(missing_ok=True)
+        print(f"  ✅ Track {idx:02d} selesai dalam {time.time()-t0:.1f}s ({stats['duration_sec']:.1f}s mastered)", flush=True)
+
+
+def cmd_assemble(args):
+    t_all = time.time()
+    plan = json.loads(Path(args.plan_json).read_text(encoding="utf-8"))
+    tracks_dir = Path(args.tracks_dir)
+    out_dir = Path(args.out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    # Collect all generated mastered tracks in exact numerical order (01..16)
+    found = {}
+    for p in tracks_dir.rglob("track_*_master.*"):
+        m = re.search(r"track_(\d+)_master", p.name)
+        if m and p.suffix.lower() in (".mp3", ".wav"):
+            found[int(m.group(1))] = p
+
+    ordered_tracks = []
+    ordered_audio = []
+    for tr in plan["tracks"]:
+        idx = int(tr["index"])
+        if idx in found:
+            ordered_tracks.append(tr)
+            ordered_audio.append(found[idx])
+        else:
+            print(f"  ⚠️ Track {idx:02d} tidak ditemukan, dilewati.", flush=True)
+
+    if not ordered_audio:
+        raise RuntimeError(f"Tidak ada track audio di {tracks_dir}!")
+
+    print(f"💿 Merakit Full Album dari {len(ordered_audio)} lagu mastered...", flush=True)
+
+    # Convert shard MP3s cleanly to 48kHz WAV for lossless crossfade stitching
+    wav_dir = out_dir / "_wavs"
+    wav_dir.mkdir(exist_ok=True)
+    wav_paths = []
+    for i, ap in enumerate(ordered_audio):
+        w = wav_dir / f"t_{i+1:02d}.wav"
+        subprocess.run(["ffmpeg", "-y", "-i", str(ap), "-ar", "48000", "-ac", "2", str(w)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
+        wav_paths.append(w)
+
+    # Generate Indonesian DJ Host Intro
+    host_wav = None
+    keys = load_gemini_keys()
+    if keys:
+        host_wav = out_dir / "dj_host_intro.wav"
+        generate_dj_host_intro_wav(plan.get("dj_intro_script", ""), host_wav, keys)
+
+    slug = plan["album_slug"]
+    album_mp3 = out_dir / f"{slug}_master.mp3"
+    total_dur, chapters = stitch_mastered_album(wav_paths, album_mp3, host_wav=host_wav, crossfade_sec=3.5, bitrate="224k")
+
+    # Clean temp wavs immediately to keep disk roomy for 1-hour 1080p MP4
+    for w in wav_paths:
+        w.unlink(missing_ok=True)
+
+    # Render Studio Deck PNGs (paginated 8/page for 16 tracks!) + High-CTR 1280x720 Thumbnail
+    bg_paths = fetch_album_backdrops(ordered_tracks, out_dir / "backdrops")
+    thumb_jpg = out_dir / f"{slug}_thumb.jpg"
+    deck_pngs = render_deck_cards_and_thumbnail(
+        album=plan,
+        tracks=ordered_tracks,
+        chapters=chapters,
+        bg_paths=bg_paths,
+        out_dir=out_dir / "decks",
+        thumb_jpg=thumb_jpg,
+        software_gl=True,
+    )
+
+    # Render Full 1-Hour 1080p MP4 (@ 12 fps for blazing fast CPU render + super smooth equalizer!)
+    out_mp4 = out_dir / f"{slug}_1080p.mp4"
+    render_koplo_album_video(
+        deck_pngs=deck_pngs,
+        chapters=chapters,
+        master_audio=album_mp3,
+        total_dur=total_dur,
+        out_mp4=out_mp4,
+        fps=args.fps,
+    )
+
+    # Build exact 00:00 YouTube Chapter description
+    desc_lines = [
+        f"🎧 {plan['yt_title']}",
+        "Full Album Koplo Jawa Viral 1 Jam Nonstop 100% Original racikan Studio Koplo Beats — sudah melalui 6-Tahap Studio Auto-Mastering (-13.5 LUFS) untuk kenyamanan di headset, speaker bass, dan audio mobil.",
+        "",
+        "🎵 DAFTAR LAGU (TRACKLIST):",
+    ]
+    for i, tr in enumerate(ordered_tracks):
+        st = chapters[i]["start_sec"] if i < len(chapters) else 0.0
+        desc_lines.append(f"{fmt_mmss(st)} - {tr['title']}")
+    desc_lines.extend([
+        "",
+        "💬 Tulis kota asal & lagu favoritmu di kolom komentar ya!",
+        "🔔 Subscribe @StudioKoploBeats biar tidak ketinggalan Full Album 1 Jam terbaru setiap hari!",
+        "",
+        "#koplojawa #fullalbumkoplo #koplo1jam #koploviral2026 #djkoplo #koploambyar #studiokoplobeats",
+    ])
+    description = "\n".join(desc_lines)
+    (out_dir / "youtube_description.txt").write_text(description, encoding="utf-8")
+
+    sz_mb = out_mp4.stat().st_size / (1024 * 1024)
+    print(f"\n🎉 FULL ALBUM 1080p SELESAI dalam {(time.time()-t_all)/60:.1f} menit: {out_mp4.name} ({total_dur/60:.2f} menit, {sz_mb:.1f} MB)", flush=True)
+
+    vid_id = None
+    if args.upload:
+        from google.oauth2.credentials import Credentials
+        from google.auth.transport.requests import Request
+        from googleapiclient.discovery import build
+        from googleapiclient.http import MediaFileUpload
+
+        token_p = PROJECT_ROOT / "token.json"
+        if not token_p.exists():
+            print("  ⚠️ token.json tidak ditemukan — skip upload YouTube.", flush=True)
+        else:
+            creds = Credentials.from_authorized_user_file(str(token_p))
+            if creds.expired and creds.refresh_token:
+                creds.refresh(Request())
+                token_p.write_text(creds.to_json(), encoding="utf-8")
+            yt = build("youtube", "v3", credentials=creds)
+            ch = yt.channels().list(part="snippet,status", mine=True).execute()["items"][0]
+            long_status = ch["status"].get("longUploadsStatus", "unknown")
+            print(f"  📺 Channel: {ch['snippet']['title']} | longUploadsStatus={long_status}", flush=True)
+
+            if total_dur > 890 and long_status != "allowed":
+                msg = (
+                    f"🎉 FULL ALBUM 1 JAM ({total_dur/60:.1f} menit, {len(ordered_tracks)} lagu) SELESAI DIRENDER!\n\n"
+                    f"🎵 {plan['yt_title']}\n"
+                    f"📦 Ukuran 1080p: {sz_mb:.1f} MB (tersimpan aman di GitHub Artifact!)\n\n"
+                    "⚠️ BELUM BISA AUTO-UPLOAD KE YOUTUBE karena channel 'studio koplo beats' statusnya masih 'eligible' (<15 menit).\n"
+                    "👉 Aktifkan 30 detik di YouTube Studio -> Setelan -> Channel -> Kelayakan fitur -> 2. Fitur menengah (Verifikasi HP), "
+                    "setelah itu semua Full Album 1 Jam langsung auto-upload otomatis!"
+                )
+                print(msg, flush=True)
+                _notify_telegram(msg, thumb_jpg)
+            else:
+                tags = [
+                    "koplo jawa", "full album koplo 1 jam", "koplo viral 2026", "dj koplo jawa",
+                    "koplo ambyar", "lagu jawa koplo", "studio koplo beats", "musik teman kerja",
+                ]
+                body = {
+                    "snippet": {
+                        "title": plan["yt_title"][:98],
+                        "description": description[:4900],
+                        "tags": tags,
+                        "categoryId": "10",
+                        "defaultLanguage": "id",
+                        "defaultAudioLanguage": "id",
+                    },
+                    "status": {"privacyStatus": args.privacy, "selfDeclaredMadeForKids": False},
+                }
+                print(f"  ⬆️ Uploading {out_mp4.name} ({sz_mb:.1f} MB) ke YouTube...", flush=True)
+                media = MediaFileUpload(str(out_mp4), chunksize=16 * 1024 * 1024, resumable=True, mimetype="video/mp4")
+                req = yt.videos().insert(part="snippet,status", body=body, media_body=media)
+                resp = None
+                while resp is None:
+                    status, resp = req.next_chunk()
+                    if status:
+                        print(f"     Upload: {int(status.progress() * 100)}%", flush=True)
+                vid_id = resp["id"]
+                print(f"  ✅ LIVE ON YOUTUBE: https://youtu.be/{vid_id}", flush=True)
+                if thumb_jpg.exists():
+                    try:
+                        yt.thumbnails().set(videoId=vid_id, media_body=MediaFileUpload(str(thumb_jpg), mimetype="image/jpeg")).execute()
+                        print("  🖼️ Custom Thumbnail terpasang!", flush=True)
+                    except Exception as e:
+                        print(f"  ⚠️ Thumbnail err: {e}", flush=True)
+
+                # Update album_history.json
+                hist_p = PROJECT_ROOT / "album_history.json"
+                history = json.loads(hist_p.read_text(encoding="utf-8")) if hist_p.exists() else []
+                history.append({
+                    "vol_num": plan["vol_num"],
+                    "video_id": vid_id,
+                    "yt_title": plan["yt_title"],
+                    "duration_min": round(total_dur / 60.0, 2),
+                    "track_titles": [t["title"] for t in ordered_tracks],
+                    "published_at": int(time.time()),
+                })
+                hist_p.write_text(json.dumps(history, indent=2, ensure_ascii=False), encoding="utf-8")
+
+                _notify_telegram(
+                    f"🚀 FULL ALBUM 1 JAM LIVE DI STUDIO KOPLO BEATS!\n\n"
+                    f"🎵 {plan['yt_title']}\n"
+                    f"⏱️ Durasi: {total_dur/60:.1f} menit ({len(ordered_tracks)} lagu Koplo vokal original)\n"
+                    f"🔗 https://youtu.be/{vid_id}",
+                    thumb_jpg,
+                )
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Studio Koplo Beats — 1-Hour Parallel Cloud Album Factory")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    p_plan = sub.add_parser("plan")
+    p_plan.add_argument("--plan-json", required=True)
+    p_plan.add_argument("--num-tracks", type=int, default=16)
+    p_plan.add_argument("--track-sec", type=int, default=230)
+    p_plan.add_argument("--title", default="")
+
+    p_sh = sub.add_parser("shard")
+    p_sh.add_argument("--plan-json", required=True)
+    p_sh.add_argument("--shard-index", type=int, required=True)
+    p_sh.add_argument("--total-shards", type=int, default=8)
+    p_sh.add_argument("--acestep-root", default="/tmp/ACE-Step-1.5")
+    p_sh.add_argument("--out-dir", required=True)
+    p_sh.add_argument("--use-lm", action="store_true")
+
+    p_as = sub.add_parser("assemble")
+    p_as.add_argument("--plan-json", required=True)
+    p_as.add_argument("--tracks-dir", required=True)
+    p_as.add_argument("--out-dir", required=True)
+    p_as.add_argument("--fps", type=int, default=12)
+    p_as.add_argument("--upload", action="store_true")
+    p_as.add_argument("--privacy", default="public", choices=["public", "unlisted", "private"])
+
+    args = ap.parse_args()
+    if args.cmd == "plan":
+        cmd_plan(args)
+    elif args.cmd == "shard":
+        cmd_shard(args)
+    elif args.cmd == "assemble":
+        cmd_assemble(args)
+
+
+if __name__ == "__main__":
+    main()

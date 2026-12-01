@@ -198,12 +198,20 @@ def _build_deck_html(album: dict, tracks: list[dict], chapters: list[dict], acti
     acc = pal["accent"]
     acc2 = pal["accent2"]
 
-    # Show up to 10 tracks cleanly in right tracklist panel
+    # Paginated Tracklist: cleanly shows 8 tracks per page (supports 16-track 1-hour full albums with zero overflow!)
+    page_size = 8
+    page_idx = active_idx // page_size
+    start_i = page_idx * page_size
+    end_i = min(len(tracks), start_i + page_size)
+    total_pages = max(1, (len(tracks) + page_size - 1) // page_size)
+    page_badge = f"{len(tracks)} TRACKS · P{page_idx+1}/{total_pages}" if total_pages > 1 else f"{len(tracks)} TRACKS"
+
     rows = []
-    for i, tr in enumerate(tracks[:10]):
-        ch = chapters[i] if i < len(chapters) else {"start_sec": i * 240}
+    for i in range(start_i, end_i):
+        tr = tracks[i]
+        ch = chapters[i] if i < len(chapters) else {"start_sec": i * 230}
         is_act = (i == active_idx)
-        sub_txt = tr.get("subtitle") or f"{tr.get('bpm', 112)} BPM"
+        sub_txt = tr.get("subtitle") or f"{tr.get('bpm', 122)} BPM"
         rows.append(
             f'<div class="tl-row {"active" if is_act else ""}">'
             f'  <div class="tl-num">{"▶" if is_act else f"{i+1:02d}"}</div>'
@@ -346,7 +354,7 @@ def _build_deck_html(album: dict, tracks: list[dict], chapters: list[dict], acti
   <div id="right">
     <div class="tl-hdr">
       <div class="tl-hdr-title">ALBUM TRACKLIST</div>
-      <div class="tl-hdr-cnt">{len(tracks)} TRACKS</div>
+      <div class="tl-hdr-cnt">{page_badge}</div>
     </div>
     <div class="tl-list">{rows_html}</div>
   </div>
