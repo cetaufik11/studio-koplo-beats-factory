@@ -1,0 +1,87 @@
+name: Cloud Koplo Vocal Song Harvest (ACE-Step 1.5 Free CPU)
+
+on:
+  workflow_dispatch:
+    inputs:
+      songs_count:
+        description: "Jumlah lagu Koplo bervokal yang dibuat"
+        required: false
+        default: "1"
+      duration_sec:
+        description: "Durasi per lagu dalam detik (misal 90 untuk tes cepat, 210 untuk lagu penuh)"
+        required: false
+        default: "90"
+      use_lm:
+        description: "Aktifkan 5Hz-LM-0.6B planner (true = melodi & vokal makin natural)"
+        required: false
+        default: "true"
+      send_telegram:
+        description: "Kirim hasil mastered MP3 langsung ke Telegram"
+        required: false
+        default: "true"
+
+jobs:
+  harvest_koplo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Free disk space on runner (~20 GB)
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+          df -h
+
+      - name: Checkout Studio Koplo Beats repo
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install FFmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+
+      - name: Clone ACE-Step 1.5
+        run: git clone --depth 1 https://github.com/ACE-Step/ACE-Step-1.5.git /tmp/ACE-Step-1.5
+
+      - name: Cache ACE-Step 1.5 checkpoints
+        uses: actions/cache@v4
+        with:
+          path: |
+            /tmp/ACE-Step-1.5/checkpoints
+            ~/.cache/huggingface
+          key: acestep-15-turbo-lm06b-v1
+
+      - name: Install lightweight CPU PyTorch & ACE-Step dependencies
+        run: |
+          python -m pip install --upgrade pip "setuptools<72"
+          pip install --no-cache-dir torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cpu
+          pip install --no-cache-dir \
+            "transformers>=4.51.0,<4.58.0" "diffusers>=0.37.0" "accelerate>=1.12.0" \
+            scipy soundfile loguru einops numba vector-quantize-pytorch toml \
+            pywavelets pytorch-wavelets huggingface_hub httpx google-genai peft tqdm psutil
+          pip install --no-deps -e /tmp/ACE-Step-1.5
+
+      - name: Generate & 6-Stage Auto-Master Koplo Vocal Songs
+        env:
+          GEMINI_API_KEYS_JSON: ${{ secrets.GEMINI_API_KEYS_JSON }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          LM_FLAG=""
+          if [ "${{ inputs.use_lm }}" = "true" ]; then LM_FLAG="--use-lm"; fi
+          TG_FLAG=""
+          if [ "${{ inputs.send_telegram }}" = "true" ]; then TG_FLAG="--send-telegram"; fi
+          python cloud_acestep_worker.py \
+            --acestep-root /tmp/ACE-Step-1.5 \
+            --count "${{ inputs.songs_count }}" \
+            --duration "${{ inputs.duration_sec }}" \
+            --out-dir output_harvest \
+            $LM_FLAG $TG_FLAG
+
+      - name: Upload Mastered Songs as Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: koplo-mastered-songs-${{ github.run_number }}
+          path: output_harvest/mastered/
+          retention-days: 14

@@ -11,6 +11,7 @@ auth_new_channel.py
 output_demo/
 output_horeg_demo/
 output_acestep_demo/
+output_harvest/
 output_albums/
 input_songs/*.wav
 input_songs/*.mp3
