@@ -1,9 +1,10 @@
 """
-Studio Koplo Beats — 100% Autonomous Cloud ACE-Step 1.5 Vocal Koplo Worker
+Studio Koplo Beats — 100% Autonomous Cloud ACE-Step 1.5 Viral Koplo Jawa Worker
 Runs on GitHub Actions FREE CPU runners (16GB RAM) OR any CUDA GPU!
-  1. Crafts fresh catchy Indonesian/Javanese Koplo lyrics & style tags via Gemini Flash (with rock-solid fallback)
-  2. Generates original vocal Koplo songs via `ACE-Step 1.5` (`acestep-v15-turbo` + `5Hz-LM-0.6B`, MIT License!)
-  3. Applies 6-Stage Studio Koplo Auto-Mastering (`-13.5 LUFS`, De-Harsh AI, Sub-Bass Kendang, Analog Glue)
+  1. Crafts 100% original viral-style Indonesian/Javanese Pop Koplo lyrics & hooks (inspired by top trending
+     Indonesian Koplo vibes: LDR Lintas Benua ala Negoro Angin, Ambyar Galau, Gengsi Tapi Sayang, Joget TikTok, Perantauan)
+  2. Auto-downloads & runs `acestep-v15-turbo` + `acestep-5Hz-lm-0.6B` melody planner (MIT License, 100% commercial-safe!)
+  3. Applies 6-Stage Studio Koplo Auto-Mastering (-13.5 LUFS, De-Harsh AI, Sub-Bass Kendang, Analog Glue)
   4. Sends finished mastered MP3 straight to Telegram (`@datanusa_voice_bot`) and saves to `output_harvest/`!
 """
 
@@ -29,109 +30,162 @@ sys.path.insert(0, str(PROJECT_ROOT))
 from core.koplo_mastering_engine import master_single_ai_track
 from core.lyria_koplo_engine import load_gemini_keys
 
-KOPLO_MOODS = [
-    (
-        "Koplo Jawa Ambyar Galau",
-        122,
-        "Indonesian dangdut koplo, modern Javanese pop ambyar, charismatic emotional male vocal, "
-        "punchy syncopated kendang drums, warm deep bassline, melodic acoustic guitar, catchy bamboo suling flute, studio mix",
-    ),
-    (
-        "Pop Koplo Joget Santuy",
-        126,
-        "Indonesian modern dangdut koplo, upbeat catchy pop Jawa, bright expressive female vocal, "
-        "punchy ketipung kendang beat, groovy bass guitar, crisp acoustic strumming, lively modern studio production",
-    ),
-    (
-        "DJ Koplo Slow Bass Malam",
-        116,
-        "Indonesian DJ koplo slow bass, smooth emotional male vocal, deep warm sub-bass groove, "
-        "crisp kendang percussion, modern synth pads, night roadtrip vibe, clean studio clarity",
-    ),
-    (
-        "Koplo Akustik Hujan & Kopi",
-        114,
-        "Indonesian acoustic pop koplo ballad, warm soulful female vocal, acoustic guitar strumming, "
-        "soft rhythmic kendang groove, sweet suling melody, cozy rainy night atmosphere",
-    ),
-]
-
-FALLBACK_SONGS = [
-    (
-        "Rembulan Ing Jogja",
-        """[verse]
-Malam dingin menyapa sudut kota ini
-Lampu jalan berkilau menemani sepi
-Teringat janji manis yang dulu kau beri
-Kini tinggal bayangan di dalam hati
+VIRAL_KOPLO_THEMES = {
+    "negoro_angin_vibe": {
+        "mood": "Pop Jawa Koplo LDR Viral (Gaya Negoro Angin)",
+        "bpm": 126,
+        "style": (
+            "modern Indonesian Javanese pop koplo, viral campursari dangdut koplo, "
+            "expressive emotional female vocal, catchy anthemic chorus, crisp acoustic guitar intro "
+            "building into punchy syncopated kendang koplo drums, warm deep rounded bass guitar, "
+            "sweet Javanese suling flute and brass fill, clean radio hit studio production"
+        ),
+        "default_title": "Kepisah Samudro",
+        "default_lyrics": """[verse]
+Wis ribuan kilo jarak tak tempuh demi sliramu
+Mabur adoh nyebrang samudro ning negoro liyo
+Atiku bungah ngarep ketemu karo awakmu
+Nanging nyatane esemmu wis dudu kanggo aku
 
 [chorus]
-Biarlah rindu ini mengalir perlahan
-Di bawah sinar rembulan kita pernah berjalan
-Walau kini langkah kita tak lagi sejalan
-Namamu tetap indah dalam ingatan
+Kepisah samudro ning tanah rantau sing adoh
+Nggayuh tresnamu saiki rasane wis ra mungkin
+Biyen kowe janji bakal setia nganti tuwo
+Saiki malah berubah dadi wong liyo ning mataku
+Pait tenan rasane tresno jarak adoh iki
+Bodohnya atiku isih wae sayang awakmu
 
 [verse]
-Kopi hangat di meja mulai terasa dingin
-Angin malam berbisik membawa pesan rindu
-Aku belajar ikhlas melepas semua ingin
-Semoga bahagia selalu menyertaimu
+Lampu kutho adem ngancani tangisku wengi iki
+Kembang ing taman ora seindah janji sing mbok ucapke
+Aku mulih nggowo tatu jero ning njero dodo
+Mugo kowe bahagia karo pilihan anyarmu
 
 [chorus]
-Biarlah rindu ini mengalir perlahan
-Di bawah sinar rembulan kita pernah berjalan
-Walau kini langkah kita tak lagi sejalan
-Namamu tetap indah dalam ingatan""",
-    ),
-    (
-        "Pulang Ke Desa Tercinta",
-        """[verse]
-Lelah bekerja jauh di tanah rantau
-Hati ini selalu rindu ingin pulang
-Melihat sawah hijau dan langit biru
-Semua penat di dada langsung terasa hilang
+Kepisah samudro ning tanah rantau sing adoh
+Nggayuh tresnamu saiki rasane wis ra mungkin
+Biyen kowe janji bakal setia nganti tuwo
+Saiki malah berubah dadi wong liyo ning mataku
+Pait tenan rasane tresno jarak adoh iki
+Bodohnya atiku isih wae sayang awakmu""",
+    },
+    "ambyar_sigar_vibe": {
+        "mood": "Koplo Jawa Ambyar Patah Hati (Gaya Sigar / Nemen)",
+        "bpm": 122,
+        "style": (
+            "Indonesian Javanese dangdut koplo ambyar, charismatic emotional male vocal, "
+            "melancholic acoustic guitar and warm piano opening into energetic syncopated kendang drums, "
+            "deep punchy bassline, soaring suling flute hook, modern studio production"
+        ),
+        "default_title": "Salahku Dewe",
+        "default_lyrics": """[verse]
+Wis tak perjuangke rino lan wengi tanpa sambat
+Apa wae sing mbok jaluk mesthi tak turuti
+Nanging atimu malah melirik liyane
+Ninggalake aku dewekan kebak rasa perih
 
 [chorus]
-Ayo pulang ke kampung halaman tercinta
-Berkumpul hangat bersama seluruh keluarga
-Lupakan sejenak semua beban dunia
-Di desa kita kembali tertawa bahagia""",
-    ),
-    (
-        "Hujan Malam Di Malioboro",
-        """[verse]
-Rintik hujan jatuh membasahi jendela
-Mengingatkan kisah kita yang telah lama sirna
-Dulu kita berjanji saling menjaga rasa
-Kini hanya doa tulus yang tersisa di dada
+Salahku dewe terlalu percaya janjimu
+Salahku dewe masrahke kabeh tresnaku
+Saiki ati remuk sigar dadi loro
+Kowe lungo nggandeng tangan wong liyo""",
+    },
+    "gengsi_stecu_vibe": {
+        "mood": "Pop Koplo Gen-Z Viral (Gaya Gengsi Tapi Sayang)",
+        "bpm": 128,
+        "style": (
+            "modern Indonesian pop dangdut koplo, upbeat catchy TikTok viral rhythm, "
+            "playful bright female vocal, bouncy ketipung kendang percussion, groovy slap bass, "
+            "catchy synth riff, super clean modern radio mix"
+        ),
+        "default_title": "Cuek Tapi Kangen",
+        "default_lyrics": """[verse]
+Pura pura cuek tiap kali ketemu kamu
+Bales chat singkat padahal hati deg degan
+Gengsi mau bilang kalau aku kangen berat
+Tiap malam lihat fotomu sambil senyum sendiri
 
 [chorus]
-Hujan malam ini terasa begitu syahdu
-Menemani hati yang diam diam merindu
-Biar waktu yang menyembuhkan semua lukaku
-Cukup aku simpan doa baik untukmu""",
-    ),
-]
+Gaya doang cuek padahal hatinya sayang
+Bilang nggak peduli tapi selalu kepikiran
+Ayo dong peka jangan cuma diam diam saja
+Goyang pelan saja biar rasa ini jadi nyata""",
+    },
+    "joget_viral_vibe": {
+        "mood": "DJ Koplo Joget Santuy Viral (Gaya Tabola Bale / Rungkad)",
+        "bpm": 130,
+        "style": (
+            "high energy Indonesian dangdut koplo remix, viral danceable pop koplo, "
+            "powerful energetic vocal, punchy fast kendang koplo groove, booming clean sub-bass, "
+            "festive brass horn stabs and suling hook, modern club radio mix"
+        ),
+        "default_title": "Goyang Lali Masalah",
+        "default_lyrics": """[verse]
+Kerja keras dari pagi sampai ketemu malam
+Kepala pusing mikirin cicilan dan tagihan
+Mending kita kumpul bareng teman teman lama
+Lupakan sejenak semua beban di dalam dada
+
+[chorus]
+Ayo goyang santai lupakan semua masalah
+Ikuti kendang koplo biar hati jadi cerah
+Hidup cuma sekali jangan dibawa susah
+Senyum yang lebar besok pasti datang berkah""",
+    },
+    "perantauan_vibe": {
+        "mood": "Koplo Rindu Kampung & Perantauan (Gaya Kalih Welasku)",
+        "bpm": 116,
+        "style": (
+            "heartfelt Indonesian Javanese folk pop koplo, warm soulful male vocal, "
+            "acoustic guitar strumming, deep smooth slow bass, rhythmic kendang koplo, "
+            "nostalgic bamboo suling flute solo, crisp studio mix"
+        ),
+        "default_title": "Dalan Mulih",
+        "default_lyrics": """[verse]
+Lampu jalan malam menemani langkah anak rantau
+Keringat jatuh demi senyum ibu di kampung halaman
+Kadang hati lelah ingin segera pulang
+Melihat sawah hijau dan hangatnya pelukan keluarga
+
+[chorus]
+Gusti paringono kuat ati lan langkahku
+Mugo rezeki lancar dalan mulih dadi padang
+Doa ibu selalu menjaga di setiap malam
+Tak bawa pulang kabar bahagia untuk keluarga""",
+    },
+}
+
+THEME_ORDER = list(VIRAL_KOPLO_THEMES.keys())
 
 
-def plan_song_spec(idx: int, mood_override: str = "") -> dict:
-    mood_name, base_bpm, base_style = KOPLO_MOODS[idx % len(KOPLO_MOODS)]
-    if mood_override:
-        mood_name = mood_override
-    bpm = base_bpm + random.choice([-2, 0, 2])
+def plan_song_spec(idx: int, theme_key: str = "", use_default_showcase: bool = False) -> dict:
+    chosen_key = theme_key if theme_key in VIRAL_KOPLO_THEMES else THEME_ORDER[idx % len(THEME_ORDER)]
+    cfg = VIRAL_KOPLO_THEMES[chosen_key]
+    bpm = cfg["bpm"] if use_default_showcase else cfg["bpm"] + random.choice([-2, 0, 2])
+
+    if use_default_showcase:
+        return {
+            "theme": chosen_key,
+            "title": cfg["default_title"],
+            "mood": cfg["mood"],
+            "bpm": bpm,
+            "style": f"{cfg['style']}, {bpm} bpm",
+            "lyrics": cfg["default_lyrics"].strip(),
+        }
+
     keys = load_gemini_keys()
-
     if keys:
         from google import genai
         from google.genai import types
 
         prompt = (
-            f"Buat 1 lagu ORIGINAL bergaya {mood_name} untuk channel YouTube 'Studio Koplo Beats'.\n"
-            "Kembalikan HANYA JSON valid dengan format:\n"
-            '{"title": "Judul Keren 2-4 Kata (Bahasa Indonesia/Jawa)", '
+            f"Buat 1 lagu 100% ORIGINAL bergaya {cfg['mood']} untuk channel YouTube 'Studio Koplo Beats'.\n"
+            "PENTING: Jangan menyalin lirik lagu berhak cipta manapun — buat lirik dan judul 100% BARU yang super relate, "
+            "emosional, catchy seperti lagu Koplo Jawa viral TikTok (campuran Bahasa Indonesia & Jawa ringan yang gampang dilafalkan).\n"
+            "Kembalikan HANYA JSON valid:\n"
+            '{"title": "Judul Keren 2-4 Kata (Jawa/Indo)", '
             '"style_extra": "3-5 keyword instrumen/vokal tambahan Bahasa Inggris", '
-            '"lyrics": "Lirik lengkap Bahasa Indonesia (boleh campur sedikit kata Jawa ringan yang mudah dinyanyikan) '
-            'dengan struktur [verse] 4 baris, [chorus] 4 baris super catchy & nempel di telinga, [verse] 4 baris, [chorus] 4 baris."}'
+            '"lyrics": "Lirik lengkap format [verse] 4 baris, [chorus] 4-6 baris super catchy & nempel di telinga, [verse] 4 baris, [chorus] 4-6 baris."}'
         )
         for model_name in ("gemini-2.5-flash", "gemini-2.5-flash-lite"):
             for k in keys[:3]:
@@ -145,34 +199,42 @@ def plan_song_spec(idx: int, mood_override: str = "") -> dict:
                     raw = re.sub(r"^```(?:json)?\s*|\s*```$", "", (r.text or "").strip())
                     d = json.loads(raw)
                     if d.get("title") and d.get("lyrics"):
-                        print(f"  🧠 Lirik Gemini OK ({model_name}): {d['title']}", flush=True)
+                        print(f"  🧠 Lirik Viral Gemini OK ({model_name}): {d['title']}", flush=True)
                         return {
+                            "theme": chosen_key,
                             "title": d["title"].strip(),
-                            "mood": mood_name,
+                            "mood": cfg["mood"],
                             "bpm": bpm,
-                            "style": f"{base_style}, {d.get('style_extra', '')}, {bpm} bpm",
+                            "style": f"{cfg['style']}, {d.get('style_extra', '')}, {bpm} bpm",
                             "lyrics": d["lyrics"].strip(),
                         }
                 except Exception as e:
                     print(f"  ⚠️ Lirik retry ({model_name}): {str(e)[:80]}", flush=True)
 
-    title, lyrics = FALLBACK_SONGS[idx % len(FALLBACK_SONGS)]
-    return {"title": title, "mood": mood_name, "bpm": bpm, "style": f"{base_style}, {bpm} bpm", "lyrics": lyrics}
+    return {
+        "theme": chosen_key,
+        "title": cfg["default_title"],
+        "mood": cfg["mood"],
+        "bpm": bpm,
+        "style": f"{cfg['style']}, {bpm} bpm",
+        "lyrics": cfg["default_lyrics"].strip(),
+    }
 
 
-def send_song_telegram(mp3_path: Path, title: str, mood: str, bpm: int, dur_sec: float, stats: dict):
+def send_song_telegram(mp3_path: Path, spec: dict, dur_sec: float, stats: dict, lm_used: bool):
     token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
     chat_id = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
     if not token or not chat_id:
         print("  ℹ️ Telegram env tidak diset, skip kirim Telegram.", flush=True)
         return
     thumb = PROJECT_ROOT / "assets" / "stage_bg" / "stage_02_neon_sub_cone.jpg"
+    lm_badge = "5Hz-LM-0.6B AKTIF (Melodi & Vokal Upgraded!)" if lm_used else "DiT Turbo"
     cap = (
-        f"🎵 LAGU KOPLO VOKAL ASLI — ACE-STEP 1.5 CLOUD (100% GRATIS & LEGAL MIT!)\n\n"
-        f"🏷️ Judul: {title}\n"
-        f"🎛️ Gaya: {mood} · {bpm} BPM · {dur_sec:.0f} detik\n"
+        f"🔥 LAGU KOPLO JAWA VIRAL-STYLE — ACE-STEP 1.5 ({lm_badge})\n\n"
+        f"🎵 Judul: {spec['title']}\n"
+        f"🎛️ Vibe: {spec['mood']} · {spec['bpm']} BPM · {dur_sec:.0f} detik\n"
         f"🎚️ Auto-Mastering Studio 6-Tahap: {stats.get('input_lufs', '?')} -> {stats.get('target_lufs', -13.5)} LUFS\n"
-        f"⚖️ 100% Original, Bebas Content ID & Aman Monetisasi YouTube!"
+        f"⚖️ 100% Lirik & Melodi Original (MIT License — Bebas Content ID & Aman Monetisasi YouTube!)"
     )
     with httpx.Client(timeout=120.0) as client:
         files = {"audio": (mp3_path.name, mp3_path.open("rb"), "audio/mpeg")}
@@ -183,7 +245,7 @@ def send_song_telegram(mp3_path: Path, title: str, mood: str, bpm: int, dur_sec:
                 f"https://api.telegram.org/bot{token}/sendAudio",
                 data={
                     "chat_id": chat_id,
-                    "title": f"{title} (Studio Master)",
+                    "title": f"{spec['title']} (Koplo Studio Master)",
                     "performer": "Studio Koplo Beats (ACE-Step 1.5)",
                     "duration": str(int(round(dur_sec))),
                     "caption": cap,
@@ -197,13 +259,14 @@ def send_song_telegram(mp3_path: Path, title: str, mood: str, bpm: int, dur_sec:
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Studio Koplo Beats Cloud ACE-Step 1.5 Vocal Song Producer")
+    ap = argparse.ArgumentParser(description="Studio Koplo Beats Cloud ACE-Step 1.5 Viral Vocal Koplo Producer")
     ap.add_argument("--acestep-root", default="/tmp/ACE-Step-1.5")
     ap.add_argument("--count", type=int, default=1)
-    ap.add_argument("--duration", type=int, default=90)
+    ap.add_argument("--duration", type=int, default=120)
     ap.add_argument("--preset", default="koplo_vocal", choices=["koplo_vocal", "koplo_horeg", "acoustic_warm"])
-    ap.add_argument("--mood", default="")
-    ap.add_argument("--use-lm", action="store_true", help="Aktifkan 5Hz-LM-0.6B planner (melodi vokal makin kaya)")
+    ap.add_argument("--theme", default="", help="Pilih tema spesifik misal negoro_angin_vibe, ambyar_sigar_vibe, gengsi_stecu_vibe")
+    ap.add_argument("--showcase-lyrics", action="store_true", help="Gunakan lirik showcase terbaik bawaan tema")
+    ap.add_argument("--use-lm", action="store_true", help="Auto-download & aktifkan 5Hz-LM-0.6B planner")
     ap.add_argument("--out-dir", default="output_harvest")
     ap.add_argument("--send-telegram", action="store_true")
     args = ap.parse_args()
@@ -215,6 +278,7 @@ def main():
     from acestep.handler import AceStepHandler
     from acestep.llm_inference import LLMHandler
     from acestep.inference import GenerationParams, GenerationConfig, generate_music
+    from acestep.model_downloader import ensure_lm_model
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
     print(f"🚀 Memuat ACE-Step 1.5 Turbo di device={device} (threads={torch.get_num_threads()})...", flush=True)
@@ -235,14 +299,18 @@ def main():
     if args.use_lm:
         try:
             t_lm = time.time()
-            lm_msg, lm_ok = llm_handler.initialize(
-                checkpoint_dir=str(acestep_root / "checkpoints"),
-                lm_model_path="acestep-5Hz-lm-0.6B",
-                backend="pt",
-                device=device,
-            )
-            print(f"  🧠 5Hz-LM-0.6B init ({time.time()-t_lm:.1f}s): ok={lm_ok} | {str(lm_msg)[:140]}", flush=True)
-            thinking_enabled = bool(lm_ok)
+            ckpt_dir = acestep_root / "checkpoints"
+            dl_ok, dl_msg = ensure_lm_model("acestep-5Hz-lm-0.6B", checkpoints_dir=ckpt_dir)
+            print(f"  📦 ensure_lm_model ({time.time()-t_lm:.1f}s): ok={dl_ok} | {str(dl_msg)[:120]}", flush=True)
+            if dl_ok:
+                lm_msg, lm_ok = llm_handler.initialize(
+                    checkpoint_dir=str(ckpt_dir),
+                    lm_model_path="acestep-5Hz-lm-0.6B",
+                    backend="pt",
+                    device=device,
+                )
+                print(f"  🧠 5Hz-LM-0.6B init ({time.time()-t_lm:.1f}s): ok={lm_ok} | {str(lm_msg)[:140]}", flush=True)
+                thinking_enabled = bool(lm_ok)
         except Exception as e:
             print(f"  ⚠️ 5Hz-LM dilewati ({str(e)[:120]}), lanjut DiT-only turbo!", flush=True)
 
@@ -255,9 +323,9 @@ def main():
     catalog = []
     for i in range(args.count):
         t0 = time.time()
-        spec = plan_song_spec(i, args.mood)
+        spec = plan_song_spec(i, args.theme, use_default_showcase=(args.showcase_lyrics and i == 0))
         slug = re.sub(r"[^a-z0-9]+", "_", spec["title"].lower()).strip("_")[:40]
-        print(f"\n🎵 [{i+1}/{args.count}] Generating: '{spec['title']}' ({spec['bpm']} BPM, {args.duration}s, thinking={thinking_enabled})...", flush=True)
+        print(f"\n🎵 [{i+1}/{args.count}] Generating: '{spec['title']}' ({spec['mood']} · {spec['bpm']} BPM · {args.duration}s · LM={thinking_enabled})...", flush=True)
 
         params = GenerationParams(
             caption=spec["style"],
@@ -293,6 +361,7 @@ def main():
 
         catalog.append({
             "index": i + 1,
+            "theme": spec["theme"],
             "title": spec["title"],
             "mood": spec["mood"],
             "bpm": spec["bpm"],
@@ -300,10 +369,11 @@ def main():
             "file": master_mp3.name,
             "style": spec["style"],
             "lyrics": spec["lyrics"],
+            "lm_used": thinking_enabled,
             "wall_sec": round(time.time() - t0, 1),
         })
         if args.send_telegram:
-            send_song_telegram(master_mp3, spec["title"], spec["mood"], spec["bpm"], stats["duration_sec"], stats)
+            send_song_telegram(master_mp3, spec, stats["duration_sec"], stats, thinking_enabled)
 
     (out_dir / "catalog.json").write_text(json.dumps(catalog, indent=2, ensure_ascii=False), encoding="utf-8")
     print(f"\n🎉 CLOUD HARVEST SELESAI: {len(catalog)} lagu mastered siap pakai di {master_dir}!", flush=True)

@@ -8,11 +8,19 @@ on:
         required: false
         default: "1"
       duration_sec:
-        description: "Durasi per lagu dalam detik (misal 90 untuk tes cepat, 210 untuk lagu penuh)"
+        description: "Durasi per lagu dalam detik (misal 120 untuk demo 2 menit, 210 untuk lagu penuh)"
         required: false
-        default: "90"
+        default: "120"
+      theme:
+        description: "Tema viral (negoro_angin_vibe, ambyar_sigar_vibe, gengsi_stecu_vibe, joget_viral_vibe, perantauan_vibe, atau kosong=rotasi)"
+        required: false
+        default: ""
+      showcase_lyrics:
+        description: "Gunakan lirik showcase terbaik bawaan tema (true/false)"
+        required: false
+        default: "false"
       use_lm:
-        description: "Aktifkan 5Hz-LM-0.6B planner (true = melodi & vokal makin natural)"
+        description: "Aktifkan 5Hz-LM-0.6B planner (true = melodi & vokal jauh lebih natural!)"
         required: false
         default: "true"
       send_telegram:
@@ -38,19 +46,21 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install FFmpeg
-        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Verify FFmpeg (preinstalled on ubuntu-latest)
+        run: command -v ffmpeg && ffmpeg -version | head -n 1 || (sudo apt-get update && sudo apt-get install -y ffmpeg)
 
       - name: Clone ACE-Step 1.5
         run: git clone --depth 1 https://github.com/ACE-Step/ACE-Step-1.5.git /tmp/ACE-Step-1.5
 
-      - name: Cache ACE-Step 1.5 checkpoints
+      - name: Cache ACE-Step 1.5 checkpoints (DiT + 5Hz-LM-0.6B)
         uses: actions/cache@v4
         with:
           path: |
             /tmp/ACE-Step-1.5/checkpoints
             ~/.cache/huggingface
-          key: acestep-15-turbo-lm06b-v1
+          key: acestep-15-turbo-lm06b-v2
+          restore-keys: |
+            acestep-15-turbo-lm06b-
 
       - name: Install lightweight CPU PyTorch & ACE-Step dependencies
         run: |
@@ -62,7 +72,7 @@ jobs:
             pywavelets pytorch-wavelets huggingface_hub httpx google-genai peft tqdm psutil
           pip install --no-deps -e /tmp/ACE-Step-1.5
 
-      - name: Generate & 6-Stage Auto-Master Koplo Vocal Songs
+      - name: Generate & 6-Stage Auto-Master Viral Koplo Vocal Songs
         env:
           GEMINI_API_KEYS_JSON: ${{ secrets.GEMINI_API_KEYS_JSON }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
@@ -72,12 +82,15 @@ jobs:
           if [ "${{ inputs.use_lm }}" = "true" ]; then LM_FLAG="--use-lm"; fi
           TG_FLAG=""
           if [ "${{ inputs.send_telegram }}" = "true" ]; then TG_FLAG="--send-telegram"; fi
+          SH_FLAG=""
+          if [ "${{ inputs.showcase_lyrics }}" = "true" ]; then SH_FLAG="--showcase-lyrics"; fi
           python cloud_acestep_worker.py \
             --acestep-root /tmp/ACE-Step-1.5 \
             --count "${{ inputs.songs_count }}" \
             --duration "${{ inputs.duration_sec }}" \
+            --theme "${{ inputs.theme }}" \
             --out-dir output_harvest \
-            $LM_FLAG $TG_FLAG
+            $LM_FLAG $TG_FLAG $SH_FLAG
 
       - name: Upload Mastered Songs as Artifact
         uses: actions/upload-artifact@v4
