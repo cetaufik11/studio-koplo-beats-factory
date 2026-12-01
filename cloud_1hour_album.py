@@ -29,13 +29,6 @@ PROJECT_ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
 from cloud_acestep_worker import VIRAL_KOPLO_THEMES, THEME_ORDER
-from core.koplo_mastering_engine import master_single_ai_track, stitch_mastered_album
-from core.koplo_album_renderer import (
-    fetch_album_backdrops,
-    fmt_mmss,
-    render_deck_cards_and_thumbnail,
-    render_koplo_album_video,
-)
 from core.lyria_koplo_engine import generate_dj_host_intro_wav, load_gemini_keys
 
 ALBUM_CONCEPTS = [
@@ -170,6 +163,7 @@ def cmd_plan(args):
 
 def cmd_shard(args):
     import torch
+    from core.koplo_mastering_engine import master_single_ai_track
     plan = json.loads(Path(args.plan_json).read_text(encoding="utf-8"))
     tracks = plan["tracks"]
     dur_sec = float(plan.get("track_duration_sec", 230))
@@ -256,6 +250,13 @@ def cmd_shard(args):
 
 
 def cmd_assemble(args):
+    from core.koplo_mastering_engine import stitch_mastered_album
+    from core.koplo_album_renderer import (
+        fetch_album_backdrops,
+        fmt_mmss,
+        render_deck_cards_and_thumbnail,
+        render_koplo_album_video,
+    )
     t_all = time.time()
     plan = json.loads(Path(args.plan_json).read_text(encoding="utf-8"))
     tracks_dir = Path(args.tracks_dir)
