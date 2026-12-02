@@ -78,7 +78,7 @@ jobs:
     if: ${{ inputs.reuse_run_id == '' }}
     needs: plan_album
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
@@ -142,7 +142,7 @@ jobs:
           retention-days: 3
 
   assemble_and_publish:
-    if: ${{ always() && (inputs.reuse_run_id != '' || (needs.plan_album.result == 'success' && needs.generate_tracks.result == 'success')) }}
+    if: ${{ always() && (inputs.reuse_run_id != '' || (needs.plan_album.result == 'success' && (needs.generate_tracks.result == 'success' || needs.generate_tracks.result == 'failure'))) }}
     needs: [plan_album, generate_tracks]
     runs-on: ubuntu-latest
     timeout-minutes: 90
