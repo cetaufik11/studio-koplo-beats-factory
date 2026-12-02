@@ -318,6 +318,90 @@ Jernih di tinggi bulat padat di nada rendah
 Goyang bersama irama DJ koplo karnaval
 Studio Koplo Beats kualitas audio paling mantap""",
     },
+    "negoro_angin_akustik_v2": {
+        "mood": "Pop Jawa Akustik Koplo LDR V2 (Inspirasi Negoro Angin - C Major)",
+        "bpm": 96,
+        "style": (
+            "Indonesian Javanese acoustic pop dangdut koplo band, C major, expressive heartfelt East Javanese male lead vocal, "
+            "crisp acoustic guitar fingerpicking and bright ukulele kentrung intro "
+            "building into tight warm syncopated ketipung kendang koplo groove, deep rounded bass guitar, "
+            "soulful saxophone and emotional violin countermelody in chorus, anthemic heartbreak LDR ballad, warm studio live mix"
+        ),
+        "default_title": "Sepi Ning Negara Liyo",
+        "default_lyrics": """[verse]
+Adoh banget jarak sing wis tak liwati demi sliramu
+Nyebrang laut lan mendung mung pengen nyawang esemmu
+Nanging tekan kene udarane adem tekan balung
+Sorot mripatmu wis ora anget koyo mbiyen maneh
+
+[chorus]
+Sepi tenan rasane tresno kepisah benua
+Nggandeng tanganmu saiki kok koyo wong anyar
+Biyen janji setia nganti rambut dadi putih
+Saiki mung nyisakke perih ning jero dodo
+Pait banget nyatane jarak ngubah atimu
+Bodhone aku isih wae ngarepke awakmu
+
+[verse]
+Lampu taman wengi dadi saksi tangisku dewe
+Kembang sing mekar ora seindah cerito lawas
+Tak lilakke yen pancen dudu aku omahmu
+Aku mulih nggowo kenangan sing ra bakal lali
+
+[bridge]
+Isih kebayang anget rangkulanmu mbiyen
+Isih tak simpen jenengmu ning saben dungoku
+
+[chorus]
+Sepi tenan rasane tresno kepisah benua
+Nggandeng tanganmu saiki kok koyo wong anyar
+Biyen janji setia nganti rambut dadi putih
+Saiki mung nyisakke perih ning jero dodo
+Pait banget nyatane jarak ngubah atimu
+Bodhone aku isih wae ngarepke awakmu""",
+    },
+    "cerito_mustahil_akustik_v2": {
+        "mood": "Pop Jawa Akustik Koplo Galau V2 (Inspirasi Crito Mustahil Guyon Waton - C Major)",
+        "bpm": 80,
+        "style": (
+            "Yogyakarta Indonesian Javanese acoustic pop dangdut koplo ballad, C major with emotional minor chord turnaround, "
+            "warm intimate heartfelt Yogyakarta male lead vocal, delicate acoustic guitar picking and bright kentrung ukulele strumming, "
+            "gentle steady ketipung kendang koplo rhythm entering on chorus, warm smooth bass guitar, "
+            "crying violin solo and mellow saxophone fill, bittersweet dignified heartbreak studio live production"
+        ),
+        "default_title": "Kembang Impenan",
+        "default_lyrics": """[verse]
+Aku wis tau ngrasakke tresno paling jero
+Nganti nangis dewe ning petenge wengi tanpa sworo
+Saiki aku ngiyani yen kowe wis kesel mlaku
+Yen pancen iki keputusanmu tak trimo kanthi ikhlas
+
+[chorus]
+Aku sadar saiki dudu aku sing mbok goleki
+Kisah iki mung dadi impen sing mokal kelakon
+Ora tak pekso kowe bertahan ning sandingku
+Kembang impen saben wengi sing jebul ora iso tak duweni
+Mugo lungoku iso gawe lega lan tentrem atimu
+Cukup semene cerito manis sing tau tak jogo
+
+[verse]
+Ora perlu sungkan yen pancen pengen pamit lungo
+Esem tipis iki nutupi rasa tatu sing jero
+Ati-ati ning dalan anyarmu karo pilihanmu
+Yen kapan-kapan kangen kenangan cukup simpen ning ati
+
+[bridge]
+Matur nuwun wis tau dadi alasan mesemku
+Saiki wektune aku sinau mlaku dewe maneh
+
+[chorus]
+Aku sadar saiki dudu aku sing mbok goleki
+Kisah iki mung dadi impen sing mokal kelakon
+Ora tak pekso kowe bertahan ning sandingku
+Kembang impen saben wengi sing jebul ora iso tak duweni
+Mugo lungoku iso gawe lega lan tentrem atimu
+Cukup semene cerito manis sing tau tak jogo""",
+    },
 }
 
 THEME_ORDER = list(VIRAL_KOPLO_THEMES.keys())

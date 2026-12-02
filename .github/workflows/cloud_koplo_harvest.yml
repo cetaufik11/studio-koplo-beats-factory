@@ -12,9 +12,13 @@ on:
         required: false
         default: "120"
       theme:
-        description: "Tema viral (negoro_angin_vibe, ambyar_sigar_vibe, gengsi_stecu_vibe, joget_viral_vibe, perantauan_vibe, atau kosong=rotasi)"
+        description: "Tema viral (negoro_angin_akustik_v2, cerito_mustahil_akustik_v2, negoro_angin_vibe, cerito_mustahil_vibe, dll)"
         required: false
         default: ""
+      preset:
+        description: "Preset mastering (koplo_vocal / koplo_horeg / dj_slow_bass / acoustic_warm)"
+        required: false
+        default: "koplo_vocal"
       showcase_lyrics:
         description: "Gunakan lirik showcase terbaik bawaan tema (true/false)"
         required: false
@@ -89,6 +93,7 @@ jobs:
             --count "${{ inputs.songs_count }}" \
             --duration "${{ inputs.duration_sec }}" \
             --theme "${{ inputs.theme }}" \
+            --preset "${{ inputs.preset || 'koplo_vocal' }}" \
             --out-dir output_harvest \
             $LM_FLAG $TG_FLAG $SH_FLAG
 
