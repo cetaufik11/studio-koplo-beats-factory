@@ -153,6 +153,44 @@ Mugo rezeki lancar dalan mulih dadi padang
 Doa ibu selalu menjaga di setiap malam
 Tak bawa pulang kabar bahagia untuk keluarga""",
     },
+    "cerito_mustahil_vibe": {
+        "mood": "Pop Akustik Jawa Koplo Ballad (Gaya Guyon Waton - Sadar Diri & Ikhlas)",
+        "bpm": 82,
+        "style": (
+            "Indonesian Javanese acoustic pop dangdut koplo band, Yogyakarta warm heartfelt male lead vocal, "
+            "bittersweet breakup ballad, crisp acoustic guitar and bright ukulele kentrung strumming, "
+            "gentle syncopated ketipung kendang koplo groove, warm rounded bass guitar, "
+            "emotional crying violin solo in chorus, warm live studio production"
+        ),
+        "default_title": "Ikhlas Ngalah",
+        "default_lyrics": """[verse]
+Aku ngerti sorot mripatmu wis ora podo
+Langkahmu abot saben mlaku bareng karo aku
+Pernah tak rasakke jerune tresno sing tulus
+Nanging saiki mung nyisakke perih ning njero dodo
+
+[chorus]
+Aku sadar diri dudu pilihan utamamu maneh
+Mekso bertahan mung gawe cerito sing mokal kelakon
+Tak pilih ngalah mundur alon soko uripmu
+Mugo kepergianku iso gawe tentrem atimu
+Senajan abot rasane ngeculke tanganmu
+Kenangan manis iki tak simpen dewe selawase
+
+[verse]
+Ora perlu kowe golek alesan kanggo pamit
+Esemku iki nutupi tangis sing tak tahan dewe
+Matur nuwun wis tau dadi bagean uripku
+Saiki mlakuo nggolek bungah sing mbok karepke
+
+[chorus]
+Aku sadar diri dudu pilihan utamamu maneh
+Mekso bertahan mung gawe cerito sing mokal kelakon
+Tak pilih ngalah mundur alon soko uripmu
+Mugo kepergianku iso gawe tentrem atimu
+Senajan abot rasane ngeculke tanganmu
+Kenangan manis iki tak simpen dewe selawase""",
+    },
 }
 
 THEME_ORDER = list(VIRAL_KOPLO_THEMES.keys())

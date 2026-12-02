@@ -46,8 +46,8 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Verify FFmpeg (preinstalled on ubuntu-latest)
-        run: command -v ffmpeg && ffmpeg -version | head -n 1 || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+      - name: Verify or install FFmpeg fast
+        run: command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg)
 
       - name: Clone ACE-Step 1.5
         run: git clone --depth 1 https://github.com/ACE-Step/ACE-Step-1.5.git /tmp/ACE-Step-1.5

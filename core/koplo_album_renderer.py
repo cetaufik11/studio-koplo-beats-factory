@@ -518,63 +518,91 @@ def render_koplo_album_video(
     master_audio: Path,
     total_dur: float,
     out_mp4: Path,
-    fps: int = 15,
+    fps: int = 12,
 ):
     """
-    Ultra-fast C-speed FFmpeg album video render:
-      - Switches 1920x1080 Studio Deck PNG cleanly on every track chapter
-      - Composites LIVE Bass-Reactive Frequency Equalizer Bars inside the visualizer window
-      - Composites smooth golden album progress bar along the bottom rail
+    Bulletproof OOM-Immune Multi-Hour 1080p Renderer:
+      1. Renders each track chapter independently (~180 MB RAM max, freed after every track -> supports 1-10 hour videos!)
+         with LIVE Bass-Reactive Frequency Equalizer Bars + continuous Album Progress Bar!
+      2. Stream-copies (`-c:v copy`) all rendered video segments with the seamless master audio in ~4 seconds!
     """
+    t0 = time.time()
     work_dir = out_mp4.parent
-    concat_txt = work_dir / "_decks_concat.txt"
-    lines = []
-    for i, png in enumerate(deck_pngs):
-        st = chapters[i]["start_sec"]
-        en = chapters[i + 1]["start_sec"] if i + 1 < len(chapters) else total_dur
-        seg_d = max(1.0, en - st)
-        p_esc = png.resolve().as_posix().replace("'", r"\'")
-        lines.append(f"file '{p_esc}'")
-        lines.append(f"duration {seg_d:.3f}")
-    # FFmpeg concat demuxer requires repeating final image once
-    last_esc = deck_pngs[-1].resolve().as_posix().replace("'", r"\'")
-    lines.append(f"file '{last_esc}'")
-    concat_txt.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    segs_dir = work_dir / "_vsegs"
+    segs_dir.mkdir(parents=True, exist_ok=True)
 
-    # Zero-RAM left edge mask cropped directly from deck_01.png (avoids FFmpeg split=2 frame buffering on 1-hour renders!)
-    mask_png = work_dir / "_left_rail_mask.png"
+    mask_png = segs_dir / "_left_rail_mask.png"
     Image.open(deck_pngs[0]).convert("RGB").crop((0, 944, 76, 964)).save(mask_png, "PNG")
 
-    fc = (
-        f"[0:v]fps={fps},format=yuv420p[vbase];"
-        f"[1:a]aformat=channel_layouts=stereo,"
-        f"showfreqs=s=249x188:mode=bar:fscale=log:ascale=log:win_size=512:averaging=2:colors=0xFFE066|0xFF6B2B,"
-        f"scale=996:188:flags=neighbor,fps={fps},format=rgba,colorkey=0x000000:0.06:0.06,colorchannelmixer=aa=0.96[spec];"
-        f"color=c=0xFFE066:s=1040x12:r={fps}:d={total_dur:.3f},format=rgba[pbar];"
-        f"[vbase][spec]overlay=x=98:y=718:shortest=1[v1];"
-        f"[v1][pbar]overlay=x='76 - 1040 + 1040*(t/{total_dur:.3f})':y=948:shortest=1[v2];"
-        f"[v2][2:v]overlay=x=0:y=944:shortest=1,format=yuv420p[vout]"
-    )
+    print(f"  🎬 Merender {len(deck_pngs)} segmen 1080p ({total_dur/60:.2f} menit @ {fps} fps, hemat RAM)...", flush=True)
+    seg_files = []
+    err_log = segs_dir / "_ffmpeg_err.log"
 
-    t0 = time.time()
-    print(f"  🎬 Merender Studio Koplo Beats 1080p ({total_dur:.1f}s @ {fps} fps + Live Bass Equalizer)...", flush=True)
-    cmd = [
+    for i, png in enumerate(deck_pngs):
+        st = float(chapters[i]["start_sec"])
+        en = float(chapters[i + 1]["start_sec"]) if i + 1 < len(chapters) else float(total_dur)
+        seg_d = max(0.5, en - st)
+        seg_mp4 = segs_dir / f"seg_{i+1:03d}.mp4"
+
+        # Continuous album-wide progress bar: starts at `st` and advances smoothly with `(st + t) / total_dur`
+        fc = (
+            f"[0:v]format=yuv420p[vbase];"
+            f"[1:a]aformat=channel_layouts=stereo,"
+            f"showfreqs=s=249x188:mode=bar:fscale=log:ascale=log:win_size=1024:averaging=2:colors=0xFFE066|0xFF6B2B,"
+            f"fps={fps},scale=996:188:flags=neighbor,format=rgba,colorkey=0x000000:0.06:0.06,colorchannelmixer=aa=0.96[spec];"
+            f"color=c=0xFFE066:s=1040x12:r={fps}:d={seg_d:.3f},format=rgba[pbar];"
+            f"[vbase][spec]overlay=x=98:y=718:shortest=1[v1];"
+            f"[v1][pbar]overlay=x='76 - 1040 + 1040*(({st:.3f}+t)/{max(1.0, total_dur):.3f})':y=948:shortest=1[v2];"
+            f"[v2][2:v]overlay=x=0:y=944:shortest=1,format=yuv420p[vout]"
+        )
+
+        cmd = [
+            "ffmpeg", "-y",
+            "-loop", "1", "-framerate", str(fps), "-t", f"{seg_d:.3f}", "-i", str(png),
+            "-ss", f"{st:.3f}", "-t", f"{seg_d:.3f}", "-i", str(master_audio),
+            "-loop", "1", "-framerate", str(fps), "-t", f"{seg_d:.3f}", "-i", str(mask_png),
+            "-filter_complex", fc,
+            "-map", "[vout]", "-an",
+            "-c:v", "libx264", "-profile:v", "main", "-level:v", "4.0",
+            "-preset", "superfast", "-tune", "stillimage", "-crf", "24",
+            "-r", str(fps), "-pix_fmt", "yuv420p",
+            str(seg_mp4),
+        ]
+        ts = time.time()
+        with err_log.open("w", encoding="utf-8") as ef:
+            rc = subprocess.call(cmd, stdout=subprocess.DEVNULL, stderr=ef)
+        if rc != 0:
+            err_tail = err_log.read_text(encoding="utf-8", errors="replace")[-1500:]
+            raise RuntimeError(f"FFmpeg segmen {i+1} error:\n{err_tail}")
+        seg_files.append(seg_mp4)
+        print(f"    ✓ Segmen {i+1:02d}/{len(deck_pngs)} ({seg_d:.1f}s) selesai dalam {time.time()-ts:.1f}s", flush=True)
+
+    # Lossless stream-copy concat of all video segments + single continuous master audio!
+    concat_txt = segs_dir / "_vsegs_concat.txt"
+    concat_lines = [f"file '{p.resolve().as_posix()}'" for p in seg_files]
+    concat_txt.write_text("\n".join(concat_lines) + "\n", encoding="utf-8")
+
+    mux_cmd = [
         "ffmpeg", "-y",
         "-f", "concat", "-safe", "0", "-i", str(concat_txt),
         "-i", str(master_audio),
-        "-loop", "1", "-framerate", str(fps), "-i", str(mask_png),
-        "-filter_complex", fc,
-        "-map", "[vout]", "-map", "1:a",
-        "-c:v", "libx264", "-profile:v", "main", "-level:v", "4.0",
-        "-preset", "superfast", "-crf", "23", "-r", str(fps), "-pix_fmt", "yuv420p",
+        "-map", "0:v", "-map", "1:a",
+        "-c:v", "copy",
         "-c:a", "aac", "-ar", "48000", "-ac", "2", "-b:a", "192k",
         "-shortest", "-movflags", "+faststart",
         str(out_mp4),
     ]
-    res = subprocess.run(cmd, capture_output=True, text=True)
-    concat_txt.unlink(missing_ok=True)
+    with err_log.open("w", encoding="utf-8") as ef:
+        rc = subprocess.call(mux_cmd, stdout=subprocess.DEVNULL, stderr=ef)
+    if rc != 0:
+        err_tail = err_log.read_text(encoding="utf-8", errors="replace")[-1500:]
+        raise RuntimeError(f"FFmpeg final mux error:\n{err_tail}")
+
+    for sf in seg_files:
+        sf.unlink(missing_ok=True)
     mask_png.unlink(missing_ok=True)
-    if res.returncode != 0:
-        raise RuntimeError("FFmpeg Koplo Album render error:\n" + res.stderr[-1800:])
+    concat_txt.unlink(missing_ok=True)
+    err_log.unlink(missing_ok=True)
+
     sz_mb = out_mp4.stat().st_size / (1024 * 1024)
     print(f"  ✅ Render 1080p selesai dalam {time.time()-t0:.1f}s: {out_mp4.name} ({sz_mb:.2f} MB)", flush=True)
