@@ -619,3 +619,200 @@ def render_koplo_album_video(
 
     sz_mb = out_mp4.stat().st_size / (1024 * 1024)
     print(f"  ✅ Render 1080p selesai dalam {time.time()-t0:.1f}s: {out_mp4.name} ({sz_mb:.2f} MB)", flush=True)
+
+
+def render_koplo_short_video(
+    track: dict,
+    album: dict,
+    audio_path: Path,
+    start_sec: float,
+    clip_sec: float,
+    hook_line_1: str,
+    hook_line_2: str,
+    bg_path: Path,
+    out_mp4: Path,
+    fps: int = 24,
+    software_gl: bool = True,
+) -> Path:
+    """
+    Renders a punchy 1080x1920 9:16 Vertical YouTube Short featuring:
+      - Sound Horeg / Neon Subwoofer full-bleed background + circular subwoofer vinyl disc
+      - Ultra-bold Anton hook headline safely framed inside YouTube Shorts UI safe zone
+      - Huge 24fps LIVE bass-reactive frequency spectrum visualizer (`showfreqs`) synced to the hardest bass drop!
+    """
+    from playwright.sync_api import sync_playwright
+
+    t0 = time.time()
+    out_mp4.parent.mkdir(parents=True, exist_ok=True)
+    tmp_dir = out_mp4.parent / f"_short_{os.getpid()}_{int(time.time()*1000)%10000}"
+    tmp_dir.mkdir(parents=True, exist_ok=True)
+
+    font_b64 = _font_b64()
+    pal = PALETTES.get(album.get("palette", "gold_crimson"), PALETTES["gold_crimson"])
+    acc = pal["accent"]
+    acc2 = pal["accent2"]
+
+    sub_cone_path = PROJECT_ROOT / "assets" / "stage_bg" / "stage_02_neon_sub_cone.jpg"
+    sub_b64 = base64.b64encode((sub_cone_path if sub_cone_path.exists() else bg_path).read_bytes()).decode("ascii")
+    bg_b64 = base64.b64encode(bg_path.read_bytes()).decode("ascii")
+
+    short_html = f"""<!DOCTYPE html>
+<html><head><meta charset="utf-8"><style>
+  @font-face {{ font-family:'KoploAnton'; src:url(data:font/ttf;base64,{font_b64}) format('truetype'); font-display:block; }}
+  * {{ box-sizing:border-box; margin:0; padding:0; }}
+  body {{ width:1080px; height:1920px; overflow:hidden; font-family:'Segoe UI',Arial,sans-serif; color:#fff; background:#07040a; }}
+  #bg {{ position:absolute; inset:0; background:url(data:image/jpeg;base64,{bg_b64}) center/cover no-repeat; filter:brightness(0.68) contrast(1.18) saturate(1.25); }}
+  #scrim {{
+    position:absolute; inset:0;
+    background:
+      radial-gradient(circle at 50% 37%, rgba(255,195,55,0.28), transparent 46%),
+      linear-gradient(180deg, rgba(6,4,10,0.92) 0%, rgba(10,5,12,0.52) 38%, rgba(8,4,10,0.88) 78%, rgba(4,2,6,0.97) 100%);
+  }}
+  #top-box {{
+    position:absolute; left:54px; right:54px; top:112px; text-align:center;
+    display:flex; flex-direction:column; align-items:center;
+  }}
+  .top-pill {{
+    background:{pal["badge_bg"]}; border:3px solid {acc}; border-radius:999px;
+    padding:12px 30px; font-size:24px; font-weight:900; letter-spacing:2.4px; color:#fff9e6;
+    box-shadow:0 0 30px rgba(255,195,70,0.45); text-transform:uppercase; margin-bottom:24px;
+  }}
+  .h1, .h2 {{
+    font-family:'KoploAnton',Impact,sans-serif; font-size:108px; line-height:0.98; letter-spacing:1.5px;
+    text-transform:uppercase; -webkit-text-stroke:10px #000; paint-order:stroke fill;
+    text-shadow:0 12px 26px rgba(0,0,0,0.95); white-space:nowrap;
+  }}
+  .h1 {{ color:#ffffff; }}
+  .h2 {{ color:{acc}; margin-top:4px; }}
+  #disc-wrap {{
+    position:absolute; left:50%; top:462px; transform:translateX(-50%);
+    width:440px; height:440px; border-radius:50%;
+    background:
+      conic-gradient(from 40deg, rgba(255,255,255,0.08) 0deg, transparent 45deg, rgba(255,224,102,0.16) 110deg, transparent 170deg, rgba(255,255,255,0.08) 220deg, transparent 290deg, rgba(255,224,102,0.14) 340deg),
+      radial-gradient(circle, #18100a 0 28%, {acc} 28.5% 30.5%, #101010 31% 45%, #242424 45.5% 46.5%, #0d0d0d 47% 66%, #242424 66.5% 67.5%, #090909 68% 95%, {acc} 96% 100%);
+    box-shadow:0 26px 70px rgba(0,0,0,0.94), 0 0 76px rgba(255,205,70,0.52);
+    display:flex; align-items:center; justify-content:center;
+  }}
+  .disc-art {{
+    width:352px; height:352px; border-radius:50%;
+    background:url(data:image/jpeg;base64,{sub_b64}) center/cover no-repeat;
+    border:7px solid {acc}; box-shadow:inset 0 0 28px rgba(0,0,0,0.68), 0 0 42px rgba(255,190,50,0.52);
+  }}
+  #track-pill {{
+    position:absolute; left:64px; right:64px; top:930px; text-align:center;
+    background:rgba(14,8,16,0.88); border:2.5px solid rgba(255,224,102,0.62); border-radius:16px;
+    padding:14px 26px; font-size:28px; font-weight:900; color:#fff4d4; letter-spacing:1px;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }}
+  /* Huge 9:16 Live Bass Visualizer Frame: x=58..1022, y=1022..1358 -> FFmpeg overlays showfreqs at x=82, y=1086 (916x244)! */
+  #viz-frame {{
+    position:absolute; left:58px; top:1022px; width:964px; height:336px; border-radius:26px;
+    background:linear-gradient(180deg, rgba(16,10,20,0.88), rgba(8,5,10,0.95));
+    border:3.5px solid rgba(255,224,102,0.72);
+    box-shadow:0 22px 58px rgba(0,0,0,0.88), inset 0 0 42px rgba(255,190,60,0.14);
+  }}
+  .viz-hdr {{
+    position:absolute; left:28px; top:18px; right:28px; display:flex; justify-content:space-between;
+    font-size:19px; font-weight:900; letter-spacing:2.2px; color:rgba(255,224,102,0.86); text-transform:uppercase;
+  }}
+  #cta-box {{
+    position:absolute; left:58px; right:58px; top:1392px;
+    background:linear-gradient(90deg, #c91810, #e07b00); border:3.5px solid {acc}; border-radius:18px;
+    padding:18px 24px; text-align:center; font-size:27px; font-weight:900; color:#fff;
+    letter-spacing:1.2px; text-transform:uppercase; box-shadow:0 14px 36px rgba(0,0,0,0.85);
+  }}
+  #sub-cta {{
+    position:absolute; left:58px; right:58px; top:1486px; text-align:center;
+    font-size:22px; font-weight:800; color:rgba(255,240,205,0.86); letter-spacing:1px;
+  }}
+</style></head>
+<body>
+  <div id="bg"></div>
+  <div id="scrim"></div>
+  <div id="top-box">
+    <div class="top-pill">🔊 STUDIO KOPLO BEATS · 48kHz FULL BASS</div>
+    <div class="h1">{html.escape(hook_line_1)}</div>
+    <div class="h2">{html.escape(hook_line_2)}</div>
+  </div>
+  <div id="disc-wrap"><div class="disc-art"></div></div>
+  <div id="track-pill">▶ {html.escape(track.get("title", "DJ Koplo Full Bass"))} · {int(track.get("bpm", 128))} BPM</div>
+  <div id="viz-frame">
+    <div class="viz-hdr">
+      <span>● LIVE SUB-BASS SPECTRUM</span>
+      <span>PAKE HEADSET / SUBWOOFER</span>
+    </div>
+  </div>
+  <div id="cta-box">🎧 FULL 1 JAM NONSTOP · LINK DI DESKRIPSI / CHANNEL</div>
+  <div id="sub-cta">Subscribe @StudioKoploBeats · Bass Empuk Anti Pecah</div>
+</body></html>"""
+
+    short_png = tmp_dir / "short_deck.png"
+    b_args = ["--disable-dev-shm-usage"] if (platform.system().lower() == "windows" and not software_gl) else [
+        "--no-sandbox", "--disable-setuid-sandbox", "--disable-dev-shm-usage"
+    ]
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True, args=b_args)
+        page = browser.new_page(viewport={"width": 1080, "height": 1920}, device_scale_factor=1)
+        page.set_content(short_html, wait_until="load")
+        page.evaluate("""async () => {
+            await document.fonts.ready;
+            for (const sel of ['.h1', '.h2']) {
+                const el = document.querySelector(sel);
+                if (!el) continue;
+                let sz = 108;
+                while (el.scrollWidth > 960 && sz > 58) {
+                    sz -= 4;
+                    el.style.fontSize = sz + 'px';
+                }
+            }
+        }""")
+        page.screenshot(path=str(short_png), type="png")
+        browser.close()
+
+    # Slice exact peak bass-drop PCM WAV with clean micro-fades
+    clip_wav = tmp_dir / "clip.wav"
+    fade_out_st = max(0.5, clip_sec - 0.8)
+    subprocess.run(
+        [
+            "ffmpeg", "-nostdin", "-y",
+            "-ss", f"{start_sec:.3f}", "-t", f"{clip_sec:.3f}", "-i", str(audio_path),
+            "-af", f"afade=t=in:st=0:d=0.25,afade=t=out:st={fade_out_st:.3f}:d=0.8",
+            "-ar", "48000", "-ac", "2", str(clip_wav),
+        ],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True,
+    )
+
+    fc = (
+        f"[0:v]format=yuv420p,loop=loop=-1:size=1:start=0,fps={fps},trim=duration={clip_sec:.3f},setpts=PTS-STARTPTS[vbase];"
+        f"[1:a]aformat=channel_layouts=stereo,apad,"
+        f"showfreqs=s=229x244:mode=bar:fscale=log:ascale=log:win_size=1024:averaging=2:colors=0xFFE066|0xFF5A2A,"
+        f"fps={fps},trim=duration={clip_sec:.3f},setpts=PTS-STARTPTS,"
+        f"scale=916:244:flags=neighbor,format=rgba,colorkey=0x000000:0.06:0.06,colorchannelmixer=aa=0.98[spec];"
+        f"[vbase][spec]overlay=x=82:y=1086:shortest=1,format=yuv420p[vout]"
+    )
+    err_log = tmp_dir / "_short_err.log"
+    cmd = [
+        "ffmpeg", "-nostdin", "-y",
+        "-i", str(short_png),
+        "-i", str(clip_wav),
+        "-filter_complex", fc,
+        "-map", "[vout]", "-map", "1:a",
+        "-t", f"{clip_sec:.3f}",
+        "-c:v", "libx264", "-profile:v", "main", "-level:v", "4.0",
+        "-preset", "superfast", "-tune", "stillimage", "-crf", "22",
+        "-r", str(fps), "-pix_fmt", "yuv420p",
+        "-c:a", "aac", "-ar", "48000", "-ac", "2", "-b:a", "192k",
+        "-movflags", "+faststart",
+        str(out_mp4),
+    ]
+    with err_log.open("w", encoding="utf-8") as ef:
+        rc = subprocess.call(cmd, stdout=subprocess.DEVNULL, stderr=ef)
+    if rc != 0:
+        err_tail = err_log.read_text(encoding="utf-8", errors="replace")[-1500:]
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+        raise RuntimeError(f"FFmpeg Short render error:\n{err_tail}")
+
+    shutil.rmtree(tmp_dir, ignore_errors=True)
+    sz_mb = out_mp4.stat().st_size / (1024 * 1024)
+    print(f"  📱 Short 9:16 selesai dalam {time.time()-t0:.1f}s: {out_mp4.name} ({clip_sec:.0f}s @ {start_sec:.0f}s, {sz_mb:.2f} MB)", flush=True)
+    return out_mp4

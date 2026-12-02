@@ -191,6 +191,133 @@ Mugo kepergianku iso gawe tentrem atimu
 Senajan abot rasane ngeculke tanganmu
 Kenangan manis iki tak simpen dewe selawase""",
     },
+    "dj_koplo_full_bass_glerr": {
+        "mood": "DJ Koplo Full Bass Jedag-Jedug Kendang Padat (2026 Viral Club)",
+        "bpm": 128,
+        "style": (
+            "modern Indonesian DJ koplo full bass breakbeat remix, viral jedag jedug club banger, "
+            "deep booming ultra-clean 808 sub-bass drop, punchy syncopated fast kendang koplo kempul drums, "
+            "energetic catchy Javanese Indonesian vocal hook and rhythmic vocal chops, bright EDM synth drop lead, "
+            "crystal clear loud modern club mastering"
+        ),
+        "default_title": "Bass Glerrr Goyang Malam",
+        "default_lyrics": """[verse]
+Lampu panggung nyala suara bass mulai bergetar
+Kendang koplo masuk bikin badan ikut bergoyang
+Lepas semua penat seharian kerja keras
+Malam ini waktunya santai dan bebas
+
+[chorus]
+Naikkan volumenya rasakan bass glerrr menggelegar
+Goyang pelan pelan ikut irama kendang koplo
+Hati tenang pikiran segar lupakan semua beban
+DJ koplo full bass bikin malam makin nyaman""",
+    },
+    "dj_koplo_breakbeat_jawa": {
+        "mood": "DJ Koplo Breakbeat Jawa Modern (Viral TikTok & Teman Kerja)",
+        "bpm": 126,
+        "style": (
+            "Indonesian DJ koplo breakbeat remix, groovy bouncy funkot dangdut fusion, "
+            "tight punchy kick drum and rolling ketipung kendang percussion, fat clean sub-bassline, "
+            "catchy rhythmic bright female Indonesian Javanese vocal hook, crisp synth stabs, studio club mix"
+        ),
+        "default_title": "Kendang Breakbeat Santuy",
+        "default_lyrics": """[verse]
+Dari pagi sampai sore kerja ngejar target harian
+Pasang headset nyalakan musik biar semangat balik lagi
+Ketukan kendang koplo nyatu sama bass empuk
+Bikin langkah ringan kepala ikut manggut manggut
+
+[chorus]
+Ayo goyang santuy ikut irama breakbeat koplo
+Bass padat jernih bikin suasana jadi hidup
+Kerja jadi lancar perjalanan makin asyik
+Studio Koplo Beats siap nemenin sampai pagi""",
+    },
+    "dj_slow_bass_mobil": {
+        "mood": "DJ Slow Bass Empuk Audio Mobil & Nyetir Malam",
+        "bpm": 110,
+        "style": (
+            "Indonesian DJ slow bass koplo remix for car audio subwoofer, ultra-warm deep 52Hz rounded sub-bass groove, "
+            "smooth relaxed ketipung kendang percussion, mellow atmospheric neon synth pads, "
+            "silky smooth catchy Javanese Indonesian vocal melody, zero harshness audiophile car bass mix"
+        ),
+        "default_title": "Slow Bass Jalan Malam",
+        "default_lyrics": """[verse]
+Lampu jalan kota memantul di kaca depan mobil
+Angin malam pelan menemani perjalanan panjang
+Suara bass empuk mengalun lembut di dalam kabin
+Bikin mata tetap segar hati terasa tenang
+
+[chorus]
+Pelan pelan jalan terus nikmati DJ slow bass ini
+Bass dalam dan halus enak di telinga sampai tujuan
+Kendang tipis mengalir pas buat teman nyetir malam
+Aman nyaman santai sampai rumah dengan selamat""",
+    },
+    "dj_slow_bass_kerja": {
+        "mood": "DJ Slow Bass Santai Teman Kerja & Lembur Fokus",
+        "bpm": 108,
+        "style": (
+            "chill Indonesian DJ slow bass koplo groove, deep warm smooth sub-bass, "
+            "soft crisp acoustic guitar arpeggio blended with gentle syncopated kendang beat, "
+            "hypnotic warm Rhodes chords and subtle bamboo suling flute, smooth relaxing Indonesian vocal hook, clean anti-fatigue mix"
+        ),
+        "default_title": "Slow Bass Ngopi Lembur",
+        "default_lyrics": """[verse]
+Secangkir kopi hangat di meja teman kerja hari ini
+Pelan tapi pasti semua tugas satu persatu selesai
+Irama slow bass mengalir lembut tanpa bikin pusing
+Bikin fokus tetap terjaga pikiran makin jernih
+
+[chorus]
+Santai saja nikmati alunan slow bass koplo empuk
+Kerja tenang hasil maksimal rezeki datang mengalir
+Dari pagi sampai malam tetap semangat jalani hari
+Musik santai full bass bikin hati selalu damai""",
+    },
+    "cek_sound_horeg_glerr": {
+        "mood": "DJ Cek Sound Horeg Full Bass Glerrr Tes Subwoofer",
+        "bpm": 130,
+        "style": (
+            "Indonesian Sound Horeg carnival DJ cek sound subwoofer bass test, thunderous ultra-clean 48Hz long sub-bass drop, "
+            "razor sharp snare build-up into massive bass glerrr impact, heavy syncopated Javanese kendang koplo break, "
+            "hype DJ party vocal chant and catchy short Javanese hook, massive open-air sound system clarity zero clipping"
+        ),
+        "default_title": "Cek Sound Bass Glerrr",
+        "default_lyrics": """[verse]
+Cek sound satu dua siapkan subwoofer dan speaker aktif
+Putar pelan dulu rasakan getaran sub bass yang dalam
+Tiga dua satu siap siap hantaman bass panjang
+Suara jernih padat mantap anti pecah di semua ruangan
+
+[chorus]
+Horeg glerrr getarkan panggung malam ini
+Bass empuk panjang bikin dada ikut bergetar
+Kendang koplo nrotok nyatu sama sub bass bersih
+Tes audio mobil dan sound system sampai puas""",
+    },
+    "cek_sound_nrotok_carnival": {
+        "mood": "Cek Sound Bass Nrotok & Battle Sound System Jawa Timur",
+        "bpm": 132,
+        "style": (
+            "high-impact Indonesian East Java Sound Horeg carnival DJ remix, punchy tight mid-bass nrotok kick and deep 50Hz sub-bass, "
+            "energetic brass horn stabs, explosive kendang koplo kempul fills, short anthemic festival Javanese Indonesian vocal hook, "
+            "loud ultra-clean mastering for loudspeaker testing"
+        ),
+        "default_title": "Battle Sound Nrotok",
+        "default_lyrics": """[verse]
+Lampu sorot karnaval menyala terang di tengah malam
+Deretan box subwoofer siap menguji kejernihan suara
+Ketukan kick rapat menyambar tajam tanpa distorsi
+Semua pecinta audio langsung angkat tangan tinggi
+
+[chorus]
+Cek sound nrotok bass glerrr full tenaga
+Jernih di tinggi bulat padat di nada rendah
+Goyang bersama irama DJ koplo karnaval
+Studio Koplo Beats kualitas audio paling mantap""",
+    },
 }
 
 THEME_ORDER = list(VIRAL_KOPLO_THEMES.keys())
@@ -301,7 +428,7 @@ def main():
     ap.add_argument("--acestep-root", default="/tmp/ACE-Step-1.5")
     ap.add_argument("--count", type=int, default=1)
     ap.add_argument("--duration", type=int, default=120)
-    ap.add_argument("--preset", default="koplo_vocal", choices=["koplo_vocal", "koplo_horeg", "acoustic_warm"])
+    ap.add_argument("--preset", default="koplo_horeg", choices=["koplo_vocal", "koplo_horeg", "dj_slow_bass", "acoustic_warm"])
     ap.add_argument("--theme", default="", help="Pilih tema spesifik misal negoro_angin_vibe, ambyar_sigar_vibe, gengsi_stecu_vibe")
     ap.add_argument("--showcase-lyrics", action="store_true", help="Gunakan lirik showcase terbaik bawaan tema")
     ap.add_argument("--use-lm", action="store_true", help="Auto-download & aktifkan 5Hz-LM-0.6B planner")

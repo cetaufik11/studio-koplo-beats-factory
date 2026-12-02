@@ -31,13 +31,100 @@ sys.path.insert(0, str(PROJECT_ROOT))
 from cloud_acestep_worker import VIRAL_KOPLO_THEMES, THEME_ORDER
 from core.lyria_koplo_engine import generate_dj_host_intro_wav, load_gemini_keys
 
-ALBUM_CONCEPTS = [
-    ("KOPLO JAWA VIRAL", "1 JAM FULL BASS", "Koplo Jawa Viral 2026 | Full Album 1 Jam Nonstop Gaya Negoro Angin & Ambyar Terbaru"),
-    ("KOPLO AMBYAR 2026", "NONSTOP 1 JAM", "Full Album Koplo Jawa Ambyar 2026 | 1 Jam Nonstop Teman Kerja, Nyetir & Santai"),
-    ("DJ KOPLO JAWA", "SLOW BASS 1 JAM", "DJ Koplo Jawa Slow Bass 1 Jam Nonstop 2026 | Lagu Jawa Viral Paling Enak Didengar"),
-    ("POP JAWA KOPLO", "FULL ALBUM 1 JAM", "Pop Jawa Campursari Koplo 2026 | Full Album 1 Jam Nonstop Bikin Adem & Goyang"),
-    ("KOPLO PERANTAUAN", "1 JAM NONSTOP", "Full Album Koplo Jawa Anak Rantau 2026 | 1 Jam Nonstop Rindu Kampung & Semangat Kerja"),
+DJ_NICHE_ROTATION = [
+    {
+        "niche_key": "dj_koplo_full_bass",
+        "label": "DJ Koplo Full Bass Jedag-Jedug",
+        "mastering_preset": "koplo_horeg",
+        "themes": ["dj_koplo_full_bass_glerr", "dj_koplo_breakbeat_jawa", "joget_viral_vibe", "gengsi_stecu_vibe"],
+        "yt_title_tpl": "DJ Koplo Full Bass 2026 | 1 Jam Nonstop Jedag Jedug Kendang Padat Teman Kerja & Perjalanan (Vol. {vol})",
+        "thumb_kicker": "DJ KOPLO FULL BASS",
+        "thumb_main_1": "FULL BASS GLERRR",
+        "thumb_main_2": "1 JAM NONSTOP",
+        "thumb_badge_tpl": "{n} TRACK · KENDANG PADAT",
+        "palette": "gold_crimson",
+        "dj_intro_tpl": (
+            "Cek sound! Disarankan pakai headset, speaker aktif, atau audio mobil biar bass glerrr-nya makin terasa! "
+            "Selamat datang di Studio Koplo Beats, nikmati DJ Koplo Full Bass 1 Jam Nonstop Volume {vol} "
+            "dengan kualitas audio 48 kilohertz anti pecah. Tulis kota asal dan spek sound kamu di kolom komentar ya!"
+        ),
+        "short_hooks": [
+            ("TES BASS KOPLO!", "JEDAG JEDUG GLERRR"),
+            ("PAKE HEADSET!", "KENDANG PADAT 48kHz"),
+        ],
+        "short_title_tpls": [
+            "TES BASS! DJ Koplo Full Bass Glerrr Anti Pecah ({track}) #Shorts #DJKoplo",
+            "PAKE HEADSET! DJ Koplo Jedag Jedug Kendang Padat ({track}) #Shorts #DJFullBass",
+        ],
+        "tags": [
+            "dj koplo full bass", "dj koplo 2026", "dj koplo 1 jam nonstop", "dj remix jawa full bass",
+            "dj jedag jedug koplo", "dj koplo teman kerja", "bass glerrr", "studio koplo beats",
+        ],
+        "hashtags": "#djkoplo #djkoplofullbass #djkoplo2026 #djremixjawa #fullbass1jam #temankerja #studiokoplobeats",
+    },
+    {
+        "niche_key": "dj_slow_bass_mobil",
+        "label": "DJ Slow Bass Empuk Audio Mobil & Teman Kerja",
+        "mastering_preset": "dj_slow_bass",
+        "themes": ["dj_slow_bass_mobil", "dj_slow_bass_kerja", "perantauan_vibe", "dj_koplo_breakbeat_jawa"],
+        "yt_title_tpl": "DJ Slow Bass Empuk 2026 | Full Album 1 Jam Nonstop Audio Mobil, Nyetir Malam & Teman Kerja (Vol. {vol})",
+        "thumb_kicker": "AUDIO MOBIL · 48kHz",
+        "thumb_main_1": "DJ SLOW BASS",
+        "thumb_main_2": "EMPUK 1 JAM",
+        "thumb_badge_tpl": "{n} TRACK · BASS HALUS",
+        "palette": "amber_violet",
+        "dj_intro_tpl": (
+            "Cek audio! Disarankan pakai audio mobil, headset, atau speaker bass biar slow bass empuknya makin nyaman di telinga! "
+            "Selamat datang di Studio Koplo Beats, nikmati DJ Slow Bass 1 Jam Nonstop Volume {vol} "
+            "teman nyetir malam dan kerja fokus. Tulis kota tujuan atau kota asalmu di kolom komentar ya!"
+        ),
+        "short_hooks": [
+            ("TES AUDIO MOBIL!", "SLOW BASS EMPUK"),
+            ("TEMAN NYETIR MALAM!", "BASS HALUS ANTI PECAH"),
+        ],
+        "short_title_tpls": [
+            "TES AUDIO MOBIL! DJ Slow Bass Empuk Bikin Nyaman ({track}) #Shorts #DJSlowBass",
+            "ENAK BUAT NYETIR! DJ Slow Bass Halus Anti Pecah ({track}) #Shorts #AudioMobil",
+        ],
+        "tags": [
+            "dj slow bass", "dj slow bass 1 jam nonstop", "dj audio mobil full bass", "musik teman nyetir malam",
+            "dj slow bass empuk", "dj teman kerja", "dj koplo santai", "studio koplo beats",
+        ],
+        "hashtags": "#djslowbass #audiomobil #djslowbass1jam #temannyetir #temankerja #fullbass #studiokoplobeats",
+    },
+    {
+        "niche_key": "cek_sound_horeg",
+        "label": "DJ Cek Sound Horeg Bass Glerrr Tes Subwoofer",
+        "mastering_preset": "koplo_horeg",
+        "themes": ["cek_sound_horeg_glerr", "cek_sound_nrotok_carnival", "dj_koplo_full_bass_glerr", "joget_viral_vibe"],
+        "yt_title_tpl": "DJ Cek Sound Horeg Full Bass Glerrr 2026 | 1 Jam Nonstop Bass Empuk Nrotok Tes Subwoofer (Vol. {vol})",
+        "thumb_kicker": "CEK SOUND HOREG",
+        "thumb_main_1": "BASS GLERRR",
+        "thumb_main_2": "TES SUBWOOFER",
+        "thumb_badge_tpl": "{n} TRACK · ANTI PECAH",
+        "palette": "royal_gold",
+        "dj_intro_tpl": (
+            "Cek sound horeg! Siapkan subwoofer, speaker aktif, atau headset bass terbaikmu! "
+            "Selamat datang di Studio Koplo Beats, nikmati Cek Sound Horeg Full Bass Glerrr 1 Jam Nonstop Volume {vol} "
+            "dengan mastering sub-bass 48 hertz padat anti pecah. Tulis kota asal dan spek sound system kamu di komentar!"
+        ),
+        "short_hooks": [
+            ("TES SUBWOOFER!", "CEK SOUND HOREG GLERRR"),
+            ("BASS NROTOK!", "CEK SPEAKER ANTI PECAH"),
+        ],
+        "short_title_tpls": [
+            "TES SUBWOOFER! Cek Sound Horeg Bass Glerrr Anti Pecah ({track}) #Shorts #CekSoundHoreg",
+            "BASS NROTOK! DJ Cek Sound Full Bass Tes Speaker ({track}) #Shorts #BassGlerrr",
+        ],
+        "tags": [
+            "cek sound horeg", "dj cek sound full bass", "bass glerrr", "tes subwoofer",
+            "sound horeg 2026", "dj bass empuk anti pecah", "battle sound system", "studio koplo beats",
+        ],
+        "hashtags": "#ceksoundhoreg #bassglerrr #djceksound #tessubwoofer #soundhoreg #djfullbass #studiokoplobeats",
+    },
 ]
+
+NICHE_BY_KEY = {n["niche_key"]: n for n in DJ_NICHE_ROTATION}
 
 
 def _notify_telegram(text: str, photo_path: Path | None = None):
@@ -126,39 +213,52 @@ def cmd_plan(args):
     hist_p = PROJECT_ROOT / "album_history.json"
     history = json.loads(hist_p.read_text(encoding="utf-8")) if hist_p.exists() else []
     vol_num = len(history) + 1
-    c_line1, c_line2, c_yt = ALBUM_CONCEPTS[(vol_num - 1) % len(ALBUM_CONCEPTS)]
-    yt_title = args.title.strip() if args.title.strip() else f"{c_yt} (Vol. {vol_num})"
+
+    # Rotate 3 high-CTR DJ Koplo niches automatically (Vol. 2 -> DJ Koplo Full Bass, Vol. 3 -> DJ Slow Bass, Vol. 4 -> Cek Sound Horeg)
+    req_niche = getattr(args, "niche", "auto") or "auto"
+    if req_niche in NICHE_BY_KEY:
+        niche = NICHE_BY_KEY[req_niche]
+    else:
+        rot_idx = max(0, vol_num - 2) % len(DJ_NICHE_ROTATION)
+        niche = DJ_NICHE_ROTATION[rot_idx]
+
+    yt_title = args.title.strip() if args.title.strip() else niche["yt_title_tpl"].format(vol=vol_num)
 
     keys = load_gemini_keys()
     used_titles = [t for h in history for t in h.get("track_titles", [])]
+    niche_themes = niche["themes"]
     tracks = []
     for i in range(args.num_tracks):
-        t_key = THEME_ORDER[i % len(THEME_ORDER)]
+        t_key = niche_themes[i % len(niche_themes)]
         tr = _plan_single_track_gemini(i, t_key, used_titles, keys)
+        tr["subtitle"] = f"{niche['label']} · {tr['bpm']} BPM"
         used_titles.append(tr["title"])
         tracks.append(tr)
         print(f"  📝 Track {i+1:02d}/{args.num_tracks}: {tr['title']} ({tr['bpm']} BPM · {t_key})", flush=True)
 
-    palettes = ("gold_crimson", "amber_violet", "royal_gold", "neon_emerald")
     plan = {
         "vol_num": vol_num,
-        "album_slug": f"koplo_1jam_vol{vol_num:02d}_{int(time.time())}",
+        "niche_key": niche["niche_key"],
+        "niche_label": niche["label"],
+        "mastering_preset": niche["mastering_preset"],
+        "album_slug": f"{niche['niche_key']}_vol{vol_num:02d}_{int(time.time())}",
         "album_title": yt_title.split("|")[0].strip(),
         "yt_title": yt_title,
-        "thumb_kicker": "FULL ALBUM 1 JAM",
-        "thumb_main_1": c_line1,
-        "thumb_main_2": c_line2,
-        "thumb_badge": f"{args.num_tracks} LAGU VIRAL NONSTOP",
-        "palette": palettes[(vol_num - 1) % len(palettes)],
+        "thumb_kicker": niche["thumb_kicker"],
+        "thumb_main_1": niche["thumb_main_1"],
+        "thumb_main_2": niche["thumb_main_2"],
+        "thumb_badge": niche["thumb_badge_tpl"].format(n=args.num_tracks),
+        "palette": niche["palette"],
+        "tags": niche["tags"],
+        "hashtags": niche["hashtags"],
+        "short_hooks": niche["short_hooks"],
+        "short_title_tpls": niche["short_title_tpls"],
         "track_duration_sec": int(args.track_sec),
-        "dj_intro_script": (
-            f"Selamat datang di Studio Koplo Beats! Nikmati full album 1 jam nonstop {yt_title.split('|')[0].strip()} "
-            "dengan kualitas audio mastering studio terbaik. Tulis kota asal dan lagu favoritmu di kolom komentar ya!"
-        ),
+        "dj_intro_script": niche["dj_intro_tpl"].format(vol=vol_num),
         "tracks": tracks,
     }
     out_json.write_text(json.dumps(plan, indent=2, ensure_ascii=False), encoding="utf-8")
-    print(f"✅ Album Plan Vol.{vol_num} siap: {len(tracks)} track (~{len(tracks)*args.track_sec/60:.1f} menit) -> {out_json}", flush=True)
+    print(f"✅ Album Plan Vol.{vol_num} [{niche['niche_key']}] siap: {len(tracks)} track (~{len(tracks)*args.track_sec/60:.1f} menit) -> {out_json}", flush=True)
 
 
 def cmd_shard(args):
@@ -238,7 +338,8 @@ def cmd_shard(args):
 
         raw_p = Path(res.audios[0]["path"])
         master_wav = out_dir / f"track_{idx:02d}_master.wav"
-        stats = master_single_ai_track(raw_p, master_wav, preset="koplo_vocal")
+        m_preset = plan.get("mastering_preset", "koplo_horeg")
+        stats = master_single_ai_track(raw_p, master_wav, preset=m_preset)
 
         # Export 256k studio MP3 for compact fast shard artifact transfer (~7 MB/track vs 40 MB WAV)
         master_mp3 = out_dir / f"track_{idx:02d}_master.mp3"
@@ -252,12 +353,13 @@ def cmd_shard(args):
 
 
 def cmd_assemble(args):
-    from core.koplo_mastering_engine import stitch_mastered_album
+    from core.koplo_mastering_engine import find_loudest_bass_drop_window, stitch_mastered_album
     from core.koplo_album_renderer import (
         fetch_album_backdrops,
         fmt_mmss,
         render_deck_cards_and_thumbnail,
         render_koplo_album_video,
+        render_koplo_short_video,
     )
     t_all = time.time()
     plan = json.loads(Path(args.plan_json).read_text(encoding="utf-8"))
@@ -336,9 +438,12 @@ def cmd_assemble(args):
     )
 
     # Build exact 00:00 YouTube Chapter description
+    hashtags = plan.get("hashtags") or "#djkoplo #djkoplofullbass #djslowbass #ceksoundhoreg #fullbass1jam #studiokoplobeats"
+    niche_lbl = plan.get("niche_label") or "DJ Koplo Full Bass"
     desc_lines = [
         f"🎧 {plan['yt_title']}",
-        "Full Album Koplo Jawa Viral 1 Jam Nonstop 100% Original racikan Studio Koplo Beats — sudah melalui 6-Tahap Studio Auto-Mastering (-13.5 LUFS) untuk kenyamanan di headset, speaker bass, dan audio mobil.",
+        f"🔊 Disarankan pakai headset, speaker aktif, subwoofer, atau audio mobil biar sensasi {niche_lbl} 48kHz anti pecah makin terasa!",
+        "100% Original racikan Studio Koplo Beats dengan 6-Tahap Studio Auto-Mastering sub-bass empuk padat.",
         "",
         "🎵 DAFTAR LAGU (TRACKLIST):",
     ]
@@ -347,10 +452,10 @@ def cmd_assemble(args):
         desc_lines.append(f"{fmt_mmss(st)} - {tr['title']}")
     desc_lines.extend([
         "",
-        "💬 Tulis kota asal & lagu favoritmu di kolom komentar ya!",
-        "🔔 Subscribe @StudioKoploBeats biar tidak ketinggalan Full Album 1 Jam terbaru setiap hari!",
+        "💬 Tulis kota asal & spek sound/headset kamu di kolom komentar ya!",
+        "🔔 Subscribe @StudioKoploBeats biar tidak ketinggalan Full Album 1 Jam DJ Koplo & Cek Sound terbaru!",
         "",
-        "#koplojawa #fullalbumkoplo #koplo1jam #koploviral2026 #djkoplo #koploambyar #studiokoplobeats",
+        hashtags,
     ])
     description = "\n".join(desc_lines)
     (out_dir / "youtube_description.txt").write_text(description, encoding="utf-8")
@@ -358,7 +463,55 @@ def cmd_assemble(args):
     sz_mb = out_mp4.stat().st_size / (1024 * 1024)
     print(f"\n🎉 FULL ALBUM 1080p SELESAI dalam {(time.time()-t_all)/60:.1f} menit: {out_mp4.name} ({total_dur/60:.2f} menit, {sz_mb:.1f} MB)", flush=True)
 
+    # Render Auto-Shorts 9:16 (24s peak bass-drop live equalizer teasers to pull Shorts traffic!)
+    short_items = []
+    shorts_count = max(0, int(getattr(args, "shorts_count", 2)))
+    if shorts_count > 0 and ordered_audio:
+        print(f"\n📱 Menyiapkan {shorts_count} Auto-Shorts 9:16 dari puncak bass drop terbaik...", flush=True)
+        step = max(1, len(ordered_audio) // 6)
+        cand_indices = list(range(0, len(ordered_audio), step))[:6]
+        scored = []
+        for idx_i in cand_indices:
+            try:
+                drop_st, drop_rms = find_loudest_bass_drop_window(ordered_audio[idx_i], clip_sec=24.0)
+                scored.append((drop_rms, idx_i, drop_st))
+            except Exception as se:
+                print(f"  ⚠️ Scan bass drop track {idx_i+1} dilewati: {se}", flush=True)
+        scored.sort(reverse=True)
+        picked = scored[:shorts_count]
+        hooks = plan.get("short_hooks") or [
+            ("TES BASS KOPLO!", "JEDAG JEDUG GLERRR"),
+            ("PAKE HEADSET!", "BASS EMPUK ANTI PECAH"),
+        ]
+        s_tpls = plan.get("short_title_tpls") or [
+            "TES BASS! DJ Koplo Full Bass Glerrr Anti Pecah ({track}) #Shorts #DJKoplo",
+            "PAKE HEADSET! Cek Sound Full Bass Empuk ({track}) #Shorts #CekSoundHoreg",
+        ]
+        for k, (rms, idx_i, drop_st) in enumerate(picked):
+            h1, h2 = hooks[k % len(hooks)]
+            tr = ordered_tracks[idx_i]
+            s_mp4 = out_dir / f"{slug}_short_{k+1:02d}.mp4"
+            try:
+                render_koplo_short_video(
+                    track=tr,
+                    album=plan,
+                    audio_path=ordered_audio[idx_i],
+                    start_sec=drop_st,
+                    clip_sec=24.0,
+                    hook_line_1=h1,
+                    hook_line_2=h2,
+                    bg_path=bg_paths[idx_i % len(bg_paths)],
+                    out_mp4=s_mp4,
+                    fps=24,
+                    software_gl=True,
+                )
+                s_title = s_tpls[k % len(s_tpls)].format(track=tr["title"])[:98]
+                short_items.append({"path": s_mp4, "title": s_title, "track": tr, "drop_sec": drop_st, "rms": rms})
+            except Exception as re_err:
+                print(f"  ⚠️ Gagal render Short #{k+1}: {re_err}", flush=True)
+
     vid_id = None
+    shorts_ids = []
     if args.upload:
         from google.oauth2.credentials import Credentials
         from google.auth.transport.requests import Request
@@ -367,7 +520,7 @@ def cmd_assemble(args):
 
         token_p = PROJECT_ROOT / "token.json"
         if not token_p.exists():
-            print("  ⚠️ token.json tidak ditemukan — skip upload YouTube.", flush=True)
+            print("  ⚠️ token.json tidak ditemukan, skip upload YouTube.", flush=True)
         else:
             creds = Credentials.from_authorized_user_file(str(token_p))
             if creds.expired and creds.refresh_token:
@@ -390,9 +543,9 @@ def cmd_assemble(args):
                 print(msg, flush=True)
                 _notify_telegram(msg, thumb_jpg)
             else:
-                tags = [
-                    "koplo jawa", "full album koplo 1 jam", "koplo viral 2026", "dj koplo jawa",
-                    "koplo ambyar", "lagu jawa koplo", "studio koplo beats", "musik teman kerja",
+                tags = plan.get("tags") or [
+                    "dj koplo full bass", "dj koplo 2026", "dj slow bass", "cek sound horeg",
+                    "full album dj koplo 1 jam", "studio koplo beats", "musik teman kerja",
                 ]
                 body = {
                     "snippet": {
@@ -437,12 +590,46 @@ def cmd_assemble(args):
                     except Exception as e:
                         print(f"  ⚠️ Thumbnail err: {e}", flush=True)
 
+                # Upload Auto-Shorts 9:16 linking straight back to the Full 1-Hour Album!
+                for k, si in enumerate(short_items):
+                    try:
+                        s_desc = (
+                            f"🎧 TONTON FULL ALBUM 1 JAM NONSTOP DI SINI:\nhttps://youtu.be/{vid_id}\n\n"
+                            f"🔊 Track: {si['track']['title']} ({si['track'].get('bpm', 128)} BPM)\n"
+                            "Disarankan pakai headset / subwoofer / audio mobil biar bass glerrr-nya makin mantap!\n\n"
+                            f"#Shorts {hashtags}"
+                        )
+                        s_body = {
+                            "snippet": {
+                                "title": si["title"],
+                                "description": s_desc[:4900],
+                                "tags": ["shorts", "dj koplo", "cek sound horeg", "dj slow bass", "full bass", *tags[:6]],
+                                "categoryId": "10",
+                                "defaultLanguage": "id",
+                                "defaultAudioLanguage": "id",
+                            },
+                            "status": {"privacyStatus": args.privacy, "selfDeclaredMadeForKids": False},
+                        }
+                        print(f"  📱 Uploading Short {k+1}/{len(short_items)}: {si['title']}...", flush=True)
+                        s_media = MediaFileUpload(str(si["path"]), chunksize=8 * 1024 * 1024, resumable=True, mimetype="video/mp4")
+                        s_req = yt.videos().insert(part="snippet,status", body=s_body, media_body=s_media)
+                        s_resp = None
+                        while s_resp is None:
+                            _, s_resp = s_req.next_chunk()
+                        sid = s_resp["id"]
+                        shorts_ids.append(sid)
+                        print(f"  ✅ SHORT {k+1} LIVE: https://youtube.com/shorts/{sid}", flush=True)
+                    except Exception as s_err:
+                        print(f"  ⚠️ Upload Short {k+1} dilewati (video 1 jam tetap aman): {str(s_err)[:150]}", flush=True)
+
                 # Update album_history.json
                 hist_p = PROJECT_ROOT / "album_history.json"
                 history = json.loads(hist_p.read_text(encoding="utf-8")) if hist_p.exists() else []
                 history.append({
                     "vol_num": plan["vol_num"],
+                    "niche_key": plan.get("niche_key", "dj_koplo_full_bass"),
                     "video_id": vid_id,
+                    "shorts_ids": shorts_ids,
                     "yt_title": plan["yt_title"],
                     "duration_min": round(total_dur / 60.0, 2),
                     "track_titles": [t["title"] for t in ordered_tracks],
@@ -450,29 +637,36 @@ def cmd_assemble(args):
                 })
                 hist_p.write_text(json.dumps(history, indent=2, ensure_ascii=False), encoding="utf-8")
 
+                shorts_txt = ""
+                if shorts_ids:
+                    shorts_txt = "\n\n📱 Auto-Shorts Penarik Traffic:\n" + "\n".join(
+                        f"• https://youtube.com/shorts/{sid}" for sid in shorts_ids
+                    )
                 _notify_telegram(
                     f"🚀 FULL ALBUM 1 JAM LIVE DI STUDIO KOPLO BEATS!\n\n"
                     f"🎵 {plan['yt_title']}\n"
-                    f"⏱️ Durasi: {total_dur/60:.1f} menit ({len(ordered_tracks)} lagu Koplo vokal original)\n"
-                    f"🔗 https://youtu.be/{vid_id}",
+                    f"🎛️ Niche: {niche_lbl}\n"
+                    f"⏱️ Durasi: {total_dur/60:.1f} menit ({len(ordered_tracks)} track original)\n"
+                    f"🔗 https://youtu.be/{vid_id}{shorts_txt}",
                     thumb_jpg,
                 )
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Studio Koplo Beats — 1-Hour Parallel Cloud Album Factory")
+    ap = argparse.ArgumentParser(description="Studio Koplo Beats - 1-Hour Parallel Cloud Album Factory")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     p_plan = sub.add_parser("plan")
     p_plan.add_argument("--plan-json", required=True)
-    p_plan.add_argument("--num-tracks", type=int, default=16)
-    p_plan.add_argument("--track-sec", type=int, default=230)
+    p_plan.add_argument("--num-tracks", type=int, default=20)
+    p_plan.add_argument("--track-sec", type=int, default=185)
     p_plan.add_argument("--title", default="")
+    p_plan.add_argument("--niche", default="auto", choices=["auto", "dj_koplo_full_bass", "dj_slow_bass_mobil", "cek_sound_horeg"])
 
     p_sh = sub.add_parser("shard")
     p_sh.add_argument("--plan-json", required=True)
     p_sh.add_argument("--shard-index", type=int, required=True)
-    p_sh.add_argument("--total-shards", type=int, default=8)
+    p_sh.add_argument("--total-shards", type=int, default=20)
     p_sh.add_argument("--acestep-root", default="/tmp/ACE-Step-1.5")
     p_sh.add_argument("--out-dir", required=True)
     p_sh.add_argument("--use-lm", action="store_true")
@@ -482,6 +676,7 @@ def main():
     p_as.add_argument("--tracks-dir", required=True)
     p_as.add_argument("--out-dir", required=True)
     p_as.add_argument("--fps", type=int, default=12)
+    p_as.add_argument("--shorts-count", type=int, default=2)
     p_as.add_argument("--upload", action="store_true")
     p_as.add_argument("--privacy", default="public", choices=["public", "unlisted", "private"])
 

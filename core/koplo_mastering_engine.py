@@ -9,7 +9,9 @@ Fixes the 5 classic problems of raw AI-generated songs:
   6. Stitches full album with seamless DJ crossfades + exact 00:00 YouTube chapter timestamps!
 """
 
+import array
 import json
+import math
 import re
 import subprocess
 import sys
@@ -42,20 +44,37 @@ MASTERING_PRESETS = {
         "glue": "acompressor=threshold=-16dB:ratio=2.2:attack=18:release=140:makeup=1.4,stereotools=mlev=1.0:slev=1.12",
     },
     "koplo_horeg": {
-        "label": "DJ Koplo Slow Bass / Sound Horeg Glerrr",
+        "label": "DJ Koplo Full Bass / Sound Horeg Glerrr",
         "target_i": -12.5,
         "target_tp": -1.0,
         "target_lra": 6.0,
         "eq_chain": (
-            "highpass=f=26:poles=2,"
-            "equalizer=f=48:t=q:w=1.1:g=4.2,"
-            "equalizer=f=88:t=q:w=1.2:g=2.2,"
-            "equalizer=f=320:t=q:w=1.3:g=-2.2,"
-            "equalizer=f=3900:t=q:w=1.8:g=-2.0,"
-            "equalizer=f=6500:t=q:w=2.0:g=-1.5,"
-            "equalizer=f=11000:t=q:w=1.0:g=2.2"
+            "highpass=f=28:poles=2,"
+            "equalizer=f=48:t=q:w=1.1:g=3.9,"
+            "equalizer=f=86:t=q:w=1.2:g=2.1,"
+            "equalizer=f=310:t=q:w=1.3:g=-2.4,"
+            "equalizer=f=2600:t=q:w=1.4:g=1.0,"
+            "equalizer=f=3900:t=q:w=1.8:g=-2.1,"
+            "equalizer=f=6500:t=q:w=2.0:g=-1.6,"
+            "equalizer=f=11500:t=q:w=1.0:g=2.0"
         ),
-        "glue": "acompressor=threshold=-14dB:ratio=2.6:attack=14:release=120:makeup=1.6,stereotools=mlev=1.0:slev=1.15",
+        "glue": "acompressor=threshold=-14dB:ratio=2.5:attack=14:release=115:makeup=1.6,stereotools=mlev=1.0:slev=1.16",
+    },
+    "dj_slow_bass": {
+        "label": "DJ Slow Bass Empuk (Audio Mobil & Teman Kerja)",
+        "target_i": -13.0,
+        "target_tp": -1.0,
+        "target_lra": 6.5,
+        "eq_chain": (
+            "highpass=f=28:poles=2,"
+            "equalizer=f=52:t=q:w=1.0:g=3.3,"
+            "equalizer=f=95:t=q:w=1.2:g=1.6,"
+            "equalizer=f=295:t=q:w=1.2:g=-2.0,"
+            "equalizer=f=3800:t=q:w=1.8:g=-2.3,"
+            "equalizer=f=6600:t=q:w=2.0:g=-1.9,"
+            "equalizer=f=11000:t=q:w=0.9:g=1.4"
+        ),
+        "glue": "acompressor=threshold=-15dB:ratio=2.2:attack=18:release=135:makeup=1.4,stereotools=mlev=1.0:slev=1.14",
     },
     "acoustic_warm": {
         "label": "Warm Acoustic / Cafe Santai",
@@ -286,3 +305,56 @@ def stitch_mastered_album(
     tot_dur = get_audio_dur(out_album_mp3)
     print(f"  💿 Full Album Master selesai: {out_album_mp3.name} ({tot_dur/60:.2f} menit, {len(chapters)} track)", flush=True)
     return tot_dur, chapters
+
+
+def find_loudest_bass_drop_window(audio_path: Path, clip_sec: float = 24.0) -> tuple[float, float]:
+    """
+    Scans sub-bass energy (<130Hz) in 1-second buckets to find the hardest bass-drop
+    segment of length `clip_sec` inside a track (for high-retention YouTube Shorts!).
+    Returns (best_start_sec, peak_sub_rms_score).
+    """
+    dur = get_audio_dur(audio_path)
+    if dur <= clip_sec + 4.0:
+        return 0.0, 0.0
+
+    sr = 2000
+    raw = subprocess.check_output(
+        [
+            "ffmpeg", "-nostdin", "-v", "error", "-i", str(audio_path),
+            "-af", "lowpass=f=130", "-ac", "1", "-ar", str(sr), "-f", "s16le", "-",
+        ],
+    )
+    samples = array.array("h")
+    samples.frombytes(raw)
+    if sys.byteorder != "little":
+        samples.byteswap()
+
+    n_sec = len(samples) // sr
+    win = int(round(clip_sec))
+    if n_sec <= win + 4:
+        return max(0.0, (dur - clip_sec) * 0.35), 0.0
+
+    sec_rms = []
+    for s in range(n_sec):
+        chunk = samples[s * sr:(s + 1) * sr]
+        if not chunk:
+            sec_rms.append(0.0)
+            continue
+        mean_sq = sum(x * x for x in chunk) / len(chunk)
+        sec_rms.append(math.sqrt(mean_sq) / 32768.0)
+
+    # Skip slow intros (<15s) and outro fades (last 6s), prefer high-bass sustained energy + punchy start!
+    lo = min(15, max(0, n_sec - win - 6))
+    hi = max(lo + 1, n_sec - win - 4)
+    best_st = lo
+    best_score = -1.0
+    for st in range(lo, hi):
+        avg_e = sum(sec_rms[st:st + win]) / win
+        # Extra boost if the first 4 seconds of the Short already hit hard bass (scroll-stopper!)
+        entry_e = sum(sec_rms[st:st + 4]) / 4.0
+        score = avg_e * 0.65 + entry_e * 0.35
+        if score > best_score:
+            best_score = score
+            best_st = st
+
+    return float(best_st), round(best_score, 4)

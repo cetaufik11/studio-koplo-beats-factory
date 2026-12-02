@@ -27,6 +27,14 @@ on:
         description: "Judul album kustom (opsional, kosongkan = otomatis)"
         required: false
         default: ""
+      niche:
+        description: "Niche DJ Koplo (auto = rotasi 3 niche terlaris: dj_koplo_full_bass / dj_slow_bass_mobil / cek_sound_horeg)"
+        required: false
+        default: "auto"
+      shorts_count:
+        description: "Jumlah Auto-Shorts 9:16 penarik traffic (default 2 Shorts per album)"
+        required: false
+        default: "2"
       reuse_run_id:
         description: "Opsional: ID run sebelumnya untuk langsung rakit & upload 20 lagu tanpa generate ulang"
         required: false
@@ -58,6 +66,7 @@ jobs:
             --plan-json album_plan.json \
             --num-tracks "${{ inputs.num_tracks || '20' }}" \
             --track-sec "${{ inputs.track_sec || '185' }}" \
+            --niche "${{ inputs.niche || 'auto' }}" \
             --title "${{ inputs.custom_title || '' }}"
       - uses: actions/upload-artifact@v4
         with:
@@ -190,6 +199,7 @@ jobs:
             --tracks-dir collected_artifacts \
             --out-dir final_album_out \
             --fps 12 \
+            --shorts-count "${{ inputs.shorts_count || '2' }}" \
             --privacy "${{ inputs.privacy || 'public' }}" \
             $UP_FLAG
 
