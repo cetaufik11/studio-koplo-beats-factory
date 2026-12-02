@@ -425,8 +425,8 @@ def cmd_assemble(args):
                                 thumb_jpg,
                             )
                             raise
-                        wait_s = min(60, 4 * (2 ** (chunk_retries - 1)))
-                        print(f"  ⚠️ Gangguan jaringan upload (retry {chunk_retries}/6 dalam {wait_s}s): {str(up_err)[:120]}", flush=True)
+                        wait_s = 65 if "quotaExceeded" in str(up_err) else min(60, 4 * (2 ** (chunk_retries - 1)))
+                        print(f"  ⚠️ Gangguan jaringan/kuota upload (retry {chunk_retries}/6 dalam {wait_s}s): {str(up_err)[:120]}", flush=True)
                         time.sleep(wait_s)
                 vid_id = resp["id"]
                 print(f"  ✅ LIVE ON YOUTUBE: https://youtu.be/{vid_id}", flush=True)

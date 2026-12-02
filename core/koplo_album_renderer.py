@@ -13,6 +13,7 @@ import io
 import json
 import os
 import platform
+import shutil
 import subprocess
 import sys
 import time
@@ -528,11 +529,8 @@ def render_koplo_album_video(
     """
     t0 = time.time()
     work_dir = out_mp4.parent
-    segs_dir = work_dir / "_vsegs"
+    segs_dir = work_dir / f"_vsegs_{os.getpid()}"
     segs_dir.mkdir(parents=True, exist_ok=True)
-
-    mask_png = segs_dir / "_left_rail_mask.png"
-    Image.open(deck_pngs[0]).convert("RGB").crop((0, 944, 76, 964)).save(mask_png, "PNG")
 
     print(f"  🎬 Merender {len(deck_pngs)} segmen 1080p ({total_dur/60:.2f} menit @ {fps} fps, hemat RAM)...", flush=True)
     seg_files = []
@@ -543,26 +541,41 @@ def render_koplo_album_video(
         en = float(chapters[i + 1]["start_sec"]) if i + 1 < len(chapters) else float(total_dur)
         seg_d = max(0.5, en - st)
         seg_mp4 = segs_dir / f"seg_{i+1:03d}.mp4"
+        seg_wav = segs_dir / f"seg_{i+1:03d}.wav"
 
-        # Continuous album-wide progress bar: starts at `st` and advances smoothly with `(st + t) / total_dur`
+        # 1. Slice clean zero-offset PCM WAV for this exact segment
+        subprocess.run(
+            [
+                "ffmpeg", "-nostdin", "-y",
+                "-ss", f"{st:.3f}", "-t", f"{seg_d:.3f}", "-i", str(master_audio),
+                "-ar", "48000", "-ac", "2", str(seg_wav),
+            ],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True,
+        )
+
+        # 2. Decode PNG only ONCE (no -loop 1 demuxer!), clone AVFrame in RAM via loop=-1:size=1,
+        #    pad audio with apad so showfreqs never starves, and trim every branch to exact seg_d!
         fc = (
-            f"[0:v]format=yuv420p[vbase];"
-            f"[1:a]aformat=channel_layouts=stereo,"
+            f"[0:v]split=2[deck0][mask0];"
+            f"[deck0]format=yuv420p,loop=loop=-1:size=1:start=0,fps={fps},trim=duration={seg_d:.3f},setpts=PTS-STARTPTS[vbase];"
+            f"[mask0]crop=76:20:0:944,format=yuv420p,loop=loop=-1:size=1:start=0,fps={fps},trim=duration={seg_d:.3f},setpts=PTS-STARTPTS[vmask];"
+            f"[1:a]aformat=channel_layouts=stereo,apad,"
             f"showfreqs=s=249x188:mode=bar:fscale=log:ascale=log:win_size=1024:averaging=2:colors=0xFFE066|0xFF6B2B,"
-            f"fps={fps},scale=996:188:flags=neighbor,format=rgba,colorkey=0x000000:0.06:0.06,colorchannelmixer=aa=0.96[spec];"
+            f"fps={fps},trim=duration={seg_d:.3f},setpts=PTS-STARTPTS,"
+            f"scale=996:188:flags=neighbor,format=rgba,colorkey=0x000000:0.06:0.06,colorchannelmixer=aa=0.96[spec];"
             f"color=c=0xFFE066:s=1040x12:r={fps}:d={seg_d:.3f},format=rgba[pbar];"
             f"[vbase][spec]overlay=x=98:y=718:shortest=1[v1];"
             f"[v1][pbar]overlay=x='76 - 1040 + 1040*(({st:.3f}+t)/{max(1.0, total_dur):.3f})':y=948:shortest=1[v2];"
-            f"[v2][2:v]overlay=x=0:y=944:shortest=1,format=yuv420p[vout]"
+            f"[v2][vmask]overlay=x=0:y=944:shortest=1,format=yuv420p[vout]"
         )
 
         cmd = [
-            "ffmpeg", "-y",
-            "-loop", "1", "-framerate", str(fps), "-t", f"{seg_d:.3f}", "-i", str(png),
-            "-ss", f"{st:.3f}", "-t", f"{seg_d:.3f}", "-i", str(master_audio),
-            "-loop", "1", "-framerate", str(fps), "-t", f"{seg_d:.3f}", "-i", str(mask_png),
+            "ffmpeg", "-nostdin", "-y",
+            "-i", str(png),
+            "-i", str(seg_wav),
             "-filter_complex", fc,
             "-map", "[vout]", "-an",
+            "-t", f"{seg_d:.3f}",
             "-c:v", "libx264", "-profile:v", "main", "-level:v", "4.0",
             "-preset", "superfast", "-tune", "stillimage", "-crf", "24",
             "-r", str(fps), "-pix_fmt", "yuv420p",
@@ -571,6 +584,10 @@ def render_koplo_album_video(
         ts = time.time()
         with err_log.open("w", encoding="utf-8") as ef:
             rc = subprocess.call(cmd, stdout=subprocess.DEVNULL, stderr=ef)
+        try:
+            seg_wav.unlink(missing_ok=True)
+        except OSError:
+            pass
         if rc != 0:
             err_tail = err_log.read_text(encoding="utf-8", errors="replace")[-1500:]
             raise RuntimeError(f"FFmpeg segmen {i+1} error:\n{err_tail}")
@@ -583,7 +600,7 @@ def render_koplo_album_video(
     concat_txt.write_text("\n".join(concat_lines) + "\n", encoding="utf-8")
 
     mux_cmd = [
-        "ffmpeg", "-y",
+        "ffmpeg", "-nostdin", "-y",
         "-f", "concat", "-safe", "0", "-i", str(concat_txt),
         "-i", str(master_audio),
         "-map", "0:v", "-map", "1:a",
@@ -598,11 +615,7 @@ def render_koplo_album_video(
         err_tail = err_log.read_text(encoding="utf-8", errors="replace")[-1500:]
         raise RuntimeError(f"FFmpeg final mux error:\n{err_tail}")
 
-    for sf in seg_files:
-        sf.unlink(missing_ok=True)
-    mask_png.unlink(missing_ok=True)
-    concat_txt.unlink(missing_ok=True)
-    err_log.unlink(missing_ok=True)
+    shutil.rmtree(segs_dir, ignore_errors=True)
 
     sz_mb = out_mp4.stat().st_size / (1024 * 1024)
     print(f"  ✅ Render 1080p selesai dalam {time.time()-t0:.1f}s: {out_mp4.name} ({sz_mb:.2f} MB)", flush=True)
