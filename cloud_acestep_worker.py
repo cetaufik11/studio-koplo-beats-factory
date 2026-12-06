@@ -507,6 +507,72 @@ def send_song_telegram(mp3_path: Path, spec: dict, dur_sec: float, stats: dict, 
                 fh[1].close()
 
 
+def download_telegram_ref_audio(file_id: str, out_wav: Path, max_sec: int = 180) -> Path:
+    """Download private reference audio by Telegram file_id and convert to 48kHz stereo WAV."""
+    token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+    if not token:
+        raise RuntimeError("TELEGRAM_BOT_TOKEN wajib diset untuk mode cover via Telegram file_id")
+    with httpx.Client(timeout=120.0) as client:
+        r = client.get(f"https://api.telegram.org/bot{token}/getFile", params={"file_id": file_id})
+        r.raise_for_status()
+        fp = (r.json().get("result") or {}).get("file_path")
+        if not fp:
+            raise RuntimeError(f"Telegram getFile tidak mengembalikan file_path: {r.text[:200]}")
+        raw_path = out_wav.with_suffix(".raw_ref")
+        dl = client.get(f"https://api.telegram.org/file/bot{token}/{fp}")
+        dl.raise_for_status()
+        raw_path.write_bytes(dl.content)
+    subprocess.run(
+        [
+            "ffmpeg", "-y", "-i", str(raw_path),
+            "-t", str(int(max_sec)), "-ar", "48000", "-ac", "2", str(out_wav),
+        ],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True,
+    )
+    raw_path.unlink(missing_ok=True)
+    print(f"  📥 Referensi cover berhasil diunduh ke {out_wav.name} ({out_wav.stat().st_size/1048576:.1f} MB)", flush=True)
+    return out_wav
+
+
+def transcribe_ref_lyrics_gemini(ref_wav: Path) -> str:
+    """Transcribe reference vocal lyrics in-memory via Gemini 2.5 Flash for accurate cover singing."""
+    keys = load_gemini_keys()
+    if not keys:
+        return ""
+    mp3_tmp = ref_wav.with_suffix(".transcribe.mp3")
+    subprocess.run(
+        ["ffmpeg", "-y", "-i", str(ref_wav), "-ac", "1", "-ar", "16000", "-b:a", "48k", str(mp3_tmp)],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True,
+    )
+    audio_bytes = mp3_tmp.read_bytes()
+    mp3_tmp.unlink(missing_ok=True)
+    try:
+        from google import genai
+        from google.genai import types
+        for key in keys[:4]:
+            try:
+                client = genai.Client(api_key=key)
+                resp = client.models.generate_content(
+                    model="gemini-2.5-flash",
+                    contents=[
+                        types.Part.from_bytes(data=audio_bytes, mime_type="audio/mp3"),
+                        (
+                            "Transkripsikan lirik lagu dalam audio ini secara akurat (Bahasa Jawa/Indonesia). "
+                            "Format dengan tag [verse] dan [chorus]. Kembalikan HANYA liriknya tanpa penjelasan."
+                        ),
+                    ],
+                )
+                txt = (resp.text or "").strip()
+                if len(txt) > 30:
+                    print(f"  📝 Transkripsi lirik referensi OK ({len(txt)} chars)", flush=True)
+                    return txt
+            except Exception as e:
+                print(f"  ⚠️ Transkripsi retry: {str(e)[:80]}", flush=True)
+    except Exception as e:
+        print(f"  ⚠️ Transkripsi dilewati: {str(e)[:80]}", flush=True)
+    return ""
+
+
 def main():
     ap = argparse.ArgumentParser(description="Studio Koplo Beats Cloud ACE-Step 1.5 Viral Vocal Koplo Producer")
     ap.add_argument("--acestep-root", default="/tmp/ACE-Step-1.5")
@@ -518,6 +584,11 @@ def main():
     ap.add_argument("--use-lm", action="store_true", help="Auto-download & aktifkan 5Hz-LM-0.6B planner")
     ap.add_argument("--out-dir", default="output_harvest")
     ap.add_argument("--send-telegram", action="store_true")
+    ap.add_argument("--cover-telegram-file-id", default="", help="Telegram file_id audio referensi untuk ACE-Step 1.5 mode Cover")
+    ap.add_argument("--cover-strength", type=float, default=0.72, help="audio_cover_strength (0.2-1.0)")
+    ap.add_argument("--cover-title", default="", help="Judul lagu cover")
+    ap.add_argument("--cover-style", default="", help="Prompt gaya aransemen baru untuk mode cover")
+    ap.add_argument("--cover-bpm", type=int, default=126, help="Target BPM untuk mode cover")
     args = ap.parse_args()
 
     import torch
@@ -571,14 +642,39 @@ def main():
     raw_dir.mkdir(parents=True, exist_ok=True)
     master_dir.mkdir(parents=True, exist_ok=True)
 
+    ref_wav_path = None
+    ref_lyrics = ""
+    if args.cover_telegram_file_id.strip():
+        ref_wav_path = download_telegram_ref_audio(
+            args.cover_telegram_file_id.strip(),
+            raw_dir / "cover_ref_input.wav",
+            max_sec=max(60, int(args.duration)),
+        )
+        ref_lyrics = transcribe_ref_lyrics_gemini(ref_wav_path)
+
     catalog = []
     for i in range(args.count):
         t0 = time.time()
-        spec = plan_song_spec(i, args.theme, use_default_showcase=(args.showcase_lyrics and i == 0))
+        if ref_wav_path is not None:
+            cov_style = args.cover_style.strip() or (
+                "modern Indonesian Javanese dangdut koplo remix cover, crisp acoustic guitar intro "
+                "building into punchy syncopated ketipung kendang koplo drums, warm deep rounded sub-bass, "
+                "sweet Javanese suling flute fill, expressive emotional Indonesian Javanese vocal, clean studio production"
+            )
+            spec = {
+                "theme": "ace_step_cover",
+                "title": args.cover_title.strip() or "Koplo Cover",
+                "mood": f"ACE-Step 1.5 Cover (strength={args.cover_strength})",
+                "bpm": int(args.cover_bpm),
+                "style": f"{cov_style}, {int(args.cover_bpm)} bpm",
+                "lyrics": ref_lyrics,
+            }
+        else:
+            spec = plan_song_spec(i, args.theme, use_default_showcase=(args.showcase_lyrics and i == 0))
         slug = re.sub(r"[^a-z0-9]+", "_", spec["title"].lower()).strip("_")[:40]
         print(f"\n🎵 [{i+1}/{args.count}] Generating: '{spec['title']}' ({spec['mood']} · {spec['bpm']} BPM · {args.duration}s · LM={thinking_enabled})...", flush=True)
 
-        params = GenerationParams(
+        p_kwargs = dict(
             caption=spec["style"],
             lyrics=spec["lyrics"],
             vocal_language="id",
@@ -588,6 +684,11 @@ def main():
             thinking=thinking_enabled,
             use_cot_caption=False,
         )
+        if ref_wav_path is not None:
+            p_kwargs["task_type"] = "cover"
+            p_kwargs["src_audio"] = str(ref_wav_path)
+            p_kwargs["audio_cover_strength"] = float(args.cover_strength)
+        params = GenerationParams(**p_kwargs)
         cfg = GenerationConfig(
             batch_size=1,
             use_random_seed=True,

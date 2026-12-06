@@ -31,6 +31,22 @@ on:
         description: "Kirim hasil mastered MP3 langsung ke Telegram"
         required: false
         default: "true"
+      cover_telegram_file_id:
+        description: "Opsional: Telegram file_id audio referensi privat untuk mode ACE-Step 1.5 Cover"
+        required: false
+        default: ""
+      cover_strength:
+        description: "Kekuatan kemiripan melodi cover (0.2 - 1.0, default 0.72)"
+        required: false
+        default: "0.72"
+      cover_title:
+        description: "Judul lagu untuk mode cover"
+        required: false
+        default: ""
+      cover_bpm:
+        description: "Target BPM untuk mode cover"
+        required: false
+        default: "126"
 
 jobs:
   harvest_koplo:
@@ -94,6 +110,10 @@ jobs:
             --duration "${{ inputs.duration_sec }}" \
             --theme "${{ inputs.theme }}" \
             --preset "${{ inputs.preset || 'koplo_vocal' }}" \
+            --cover-telegram-file-id "${{ inputs.cover_telegram_file_id || '' }}" \
+            --cover-strength "${{ inputs.cover_strength || '0.72' }}" \
+            --cover-title "${{ inputs.cover_title || '' }}" \
+            --cover-bpm "${{ inputs.cover_bpm || '126' }}" \
             --out-dir output_harvest \
             $LM_FLAG $TG_FLAG $SH_FLAG
 
