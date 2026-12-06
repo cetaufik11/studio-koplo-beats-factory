@@ -594,9 +594,10 @@ def cmd_assemble(args):
                 for k, si in enumerate(short_items):
                     try:
                         s_desc = (
-                            f"🎧 TONTON FULL ALBUM 1 JAM NONSTOP DI SINI:\nhttps://youtu.be/{vid_id}\n\n"
-                            f"🔊 Track: {si['track']['title']} ({si['track'].get('bpm', 128)} BPM)\n"
-                            "Disarankan pakai headset / subwoofer / audio mobil biar bass glerrr-nya makin mantap!\n\n"
+                            f"🎧 FULL ALBUM 1 JAM NONSTOP (Vol. {plan['vol_num']}):\nhttps://youtu.be/{vid_id}\n\n"
+                            f"🔔 Jangan lupa SUBSCRIBE Studio Koplo Beats biar nggak ketinggalan Full Album 1 Jam & Cek Sound terbaru!\n"
+                            f"💬 Tes pakai headset / subwoofer / audio mobil — tulis spek audio & request lagu berikutnya di komentar!\n\n"
+                            f"🔊 Track: {si['track']['title']} ({si['track'].get('bpm', 128)} BPM)\n\n"
                             f"#Shorts {hashtags}"
                         )
                         s_body = {

@@ -742,8 +742,8 @@ def render_koplo_short_video(
       <span>PAKE HEADSET / SUBWOOFER</span>
     </div>
   </div>
-  <div id="cta-box">🎧 FULL 1 JAM NONSTOP · LINK DI DESKRIPSI / CHANNEL</div>
-  <div id="sub-cta">Subscribe @StudioKoploBeats · Bass Empuk Anti Pecah</div>
+  <div id="cta-box">🎧 FULL ALBUM 1 JAM · KLIK PROFIL CHANNEL!</div>
+  <div id="sub-cta">🔔 SUBSCRIBE &amp; KOMEN REQUEST LAGU BERIKUTNYA!</div>
 </body></html>"""
 
     short_png = tmp_dir / "short_deck.png"
