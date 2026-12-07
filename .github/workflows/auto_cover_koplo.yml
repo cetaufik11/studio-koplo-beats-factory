@@ -1,0 +1,187 @@
+name: Auto Cover Koplo Studio (Versi C — Jazz + Gamelan + Bass Getar)
+
+on:
+  workflow_dispatch:
+    inputs:
+      telegram_file_id:
+        description: "Telegram file_id audio referensi privat (kosongkan = proses antrean pending di cover_queue.json)"
+        required: false
+        default: ""
+      song_title:
+        description: "Judul lagu cover (mis. Negoro Angin)"
+        required: false
+        default: ""
+      original_artist:
+        description: "Penyanyi / pencipta asli untuk atribusi cover (mis. Denny Caknan)"
+        required: false
+        default: ""
+      style:
+        description: "Gaya aransemen (koplo_jazz_gamelan / koplo_modern / acoustic_koplo / dj_koplo_full_bass)"
+        required: false
+        default: "koplo_jazz_gamelan"
+        type: choice
+        options:
+          - koplo_jazz_gamelan
+          - koplo_modern
+          - acoustic_koplo
+          - dj_koplo_full_bass
+      vocal_mode:
+        description: "Mode vokal (original_clean = vokal asli terpisah, instrumental = karaoke/backing tanpa vokal master)"
+        required: false
+        default: "original_clean"
+        type: choice
+        options:
+          - original_clean
+          - instrumental
+      upload_youtube:
+        description: "Auto-upload ke YouTube channel studio koplo beats"
+        required: false
+        default: true
+        type: boolean
+      privacy:
+        description: "Status upload YouTube (disarankan unlisted dulu untuk cek Content ID sebelum public)"
+        required: false
+        default: "unlisted"
+        type: choice
+        options:
+          - unlisted
+          - private
+          - public
+      make_short:
+        description: "Render & upload 1 Auto-Short 9:16 puncak Reff penarik traffic"
+        required: false
+        default: true
+        type: boolean
+      notify_telegram:
+        description: "Kirim ringkasan hasil + thumbnail ke Telegram"
+        required: false
+        default: true
+        type: boolean
+  schedule:
+    # Selasa & Sabtu jam 18:00 WIB (11:00 UTC), berselang dengan jadwal Album 1 Jam (Senin/Rabu/Jumat)
+    - cron: "0 11 * * 2,6"
+
+permissions:
+  contents: write
+
+jobs:
+  produce_cover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check whether work is queued (fast exit if queue empty)
+        id: check_work
+        run: |
+          python3 - << 'EOF'
+          import json, os, pathlib
+          fid = os.environ.get("INPUT_FID", "").strip()
+          if fid:
+              print("has_work=true")
+              raise SystemExit(0)
+          qp = pathlib.Path("cover_queue.json")
+          has = False
+          if qp.exists():
+              data = json.loads(qp.read_text(encoding="utf-8"))
+              items = data.get("items", []) if isinstance(data, dict) else data
+              for it in items:
+                  if str(it.get("status", "pending")).lower() == "pending" and str(it.get("telegram_file_id", "")).strip():
+                      has = True
+                      break
+          print(f"has_work={'true' if has else 'false'}")
+          EOF
+        env:
+          INPUT_FID: ${{ inputs.telegram_file_id || '' }}
+
+      - name: Exit cleanly if no cover queued
+        if: steps.check_work.outputs.has_work != 'true'
+        run: echo "Tidak ada item pending dengan telegram_file_id di cover_queue.json. Selesai cepat tanpa pakai menit runner."
+
+      - name: Free disk space (~18 GB)
+        if: steps.check_work.outputs.has_work == 'true'
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+
+      - name: Setup Python 3.12
+        if: steps.check_work.outputs.has_work == 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install FFmpeg fast
+        if: steps.check_work.outputs.has_work == 'true'
+        run: command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg libsndfile1)
+
+      - name: Cache MDX-Net Vocal Separator Model
+        if: steps.check_work.outputs.has_work == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/audio_separator_models
+          key: mdx-net-inst-hq3-v1
+
+      - name: Install Cover Studio v3, MDX-Net, Playwright & YouTube Deps
+        if: steps.check_work.outputs.has_work == 'true'
+        run: |
+          python -m pip install --upgrade pip
+          pip install --no-cache-dir \
+            numpy scipy librosa soundfile onnxruntime audio-separator \
+            httpx pillow playwright google-genai \
+            google-api-python-client google-auth-oauthlib google-auth-httplib2
+          python -m playwright install chromium --with-deps
+
+      - name: Restore YouTube OAuth Credentials from Secrets
+        if: steps.check_work.outputs.has_work == 'true'
+        env:
+          TOKEN_BASE64: ${{ secrets.TOKEN_BASE64 }}
+          CLIENT_SECRET_BASE64: ${{ secrets.CLIENT_SECRET_BASE64 }}
+        run: python setup_credentials.py
+
+      - name: Run Auto Cover Koplo Pipeline (Versi C Engine)
+        if: steps.check_work.outputs.has_work == 'true'
+        env:
+          GEMINI_API_KEYS_JSON: ${{ secrets.GEMINI_API_KEYS_JSON }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+        run: |
+          ARGS="--style ${{ inputs.style || 'koplo_jazz_gamelan' }} --vocal-mode ${{ inputs.vocal_mode || 'original_clean' }} --fps 24 --out-dir output_cover_studio --privacy ${{ inputs.privacy || 'unlisted' }}"
+          if [ "${{ inputs.upload_youtube }}" != "false" ]; then ARGS="$ARGS --upload"; fi
+          if [ "${{ inputs.make_short }}" = "false" ]; then ARGS="$ARGS --no-short"; fi
+          if [ "${{ inputs.notify_telegram }}" != "false" ]; then ARGS="$ARGS --notify-telegram"; fi
+
+          if [ -n "${{ inputs.telegram_file_id }}" ]; then
+            python auto_cover_pipeline.py \
+              --telegram-file-id "${{ inputs.telegram_file_id }}" \
+              --title "${{ inputs.song_title || '' }}" \
+              --artist "${{ inputs.original_artist || '' }}" \
+              $ARGS
+          else
+            python auto_cover_pipeline.py \
+              --queue-json cover_queue.json \
+              --max-items 1 \
+              $ARGS
+          fi
+
+      - name: Persist cover_history.json & cover_queue.json back to repo
+        if: steps.check_work.outputs.has_work == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add cover_history.json cover_queue.json || true
+          if ! git diff --staged --quiet; then
+            git commit -m "Record automated Versi C Koplo cover run"
+            git pull --rebase origin main
+            git push origin HEAD:main
+          fi
+
+      - name: Upload Cover QA, Thumbnail & Metadata Artifact
+        if: steps.check_work.outputs.has_work == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: studio-koplo-cover-v3-${{ github.run_number }}
+          path: |
+            output_cover_studio/*/*_thumb.jpg
+            output_cover_studio/*/*_qa.json
+            output_cover_studio/*/youtube_metadata.json
+            output_cover_studio/*/*_master.mp3
+          retention-days: 7

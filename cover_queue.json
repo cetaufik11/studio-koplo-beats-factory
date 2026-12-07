@@ -1,0 +1,14 @@
+{
+  "description": "Antrean otomatis Cover Koplo Versi C (Koplo + Jazz Guitar + Bass Getar + Gamelan Jawa). Tambahkan item dengan status 'pending' dan 'telegram_file_id' (untuk GitHub Actions Cloud) atau 'local_path' (untuk runner lokal Windows).",
+  "example_item": {
+    "title": "Negoro Angin",
+    "artist": "Denny Caknan",
+    "telegram_file_id": "",
+    "local_path": "referensi_cover/01 Negoro Angin.m4a",
+    "style": "koplo_jazz_gamelan",
+    "vocal_mode": "original_clean",
+    "privacy": "unlisted",
+    "status": "example_do_not_run"
+  },
+  "items": []
+}

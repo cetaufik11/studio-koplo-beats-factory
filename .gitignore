@@ -13,6 +13,15 @@ output_horeg_demo/
 output_acestep_demo/
 output_harvest/
 output_albums/
+output_cover_studio/
+output_review_draft/
+output_3cover_longform_draft/
+output_3cover_longform_template/
+output_3cover_vocal_draft/
+output_visualizer_previews/
+referensi_cover/
+dot-upload-*/
+.venv_audio_sep/
 input_songs/*.wav
 input_songs/*.mp3
 input_songs/*.flac

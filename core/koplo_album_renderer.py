@@ -700,6 +700,8 @@ def render_koplo_short_video(
     out_mp4: Path,
     fps: int = 24,
     software_gl: bool = True,
+    badge_text: str | None = None,
+    cta_text: str | None = None,
 ) -> Path:
     """
     Renders a punchy 1080x1920 9:16 Vertical YouTube Short featuring:
@@ -797,7 +799,7 @@ def render_koplo_short_video(
   <div id="bg"></div>
   <div id="scrim"></div>
   <div id="top-box">
-    <div class="top-pill">🔊 STUDIO KOPLO BEATS · 48kHz FULL BASS</div>
+    <div class="top-pill">{html.escape(badge_text or "🔊 STUDIO KOPLO BEATS · 48kHz FULL BASS")}</div>
     <div class="h1">{html.escape(hook_line_1)}</div>
     <div class="h2">{html.escape(hook_line_2)}</div>
   </div>
@@ -809,7 +811,7 @@ def render_koplo_short_video(
       <span>PAKE HEADSET / SUBWOOFER</span>
     </div>
   </div>
-  <div id="cta-box">🎧 FULL ALBUM 1 JAM · KLIK PROFIL CHANNEL!</div>
+  <div id="cta-box">{html.escape(cta_text or "🎧 FULL ALBUM 1 JAM · KLIK PROFIL CHANNEL!")}</div>
   <div id="sub-cta">🔔 SUBSCRIBE &amp; KOMEN REQUEST LAGU BERIKUTNYA!</div>
 </body></html>"""
 
