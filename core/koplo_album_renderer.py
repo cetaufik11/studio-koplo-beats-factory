@@ -513,26 +513,65 @@ def render_deck_cards_and_thumbnail(
     return deck_pngs
 
 
+def _create_led_eq_mask(out_png: Path, width: int = 996, height: int = 188) -> Path:
+    """Create a crisp RGBA dark-glass LED brick grid overlay so showfreqs renders as glowing studio LED bars."""
+    from PIL import ImageDraw
+
+    img = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(img)
+    bar_pitch = 22
+    gap_w = 6
+    # Vertical gaps between LED columns
+    for x in range(0, width, bar_pitch):
+        draw.rectangle([x, 0, min(width, x + gap_w - 1), height], fill=(10, 6, 12, 245))
+    # Horizontal LED brick dividers
+    for y in range(0, height, 10):
+        draw.rectangle([0, y, width, min(height, y + 2)], fill=(10, 6, 12, 225))
+    img.save(out_png, "PNG")
+    return out_png
+
+
+def _extract_circular_vinyl_from_deck(deck_png: Path, out_png: Path, cx: int = 214, cy: int = 290, radius: int = 100) -> Path:
+    """Extract the exact circular vinyl artwork from the rendered deck PNG with smooth alpha edge for rotation."""
+    from PIL import ImageDraw
+
+    deck = Image.open(deck_png).convert("RGBA")
+    size = radius * 2
+    crop = deck.crop((cx - radius, cy - radius, cx + radius, cy + radius))
+    mask = Image.new("L", (size, size), 0)
+    draw = ImageDraw.Draw(mask)
+    draw.ellipse([2, 2, size - 3, size - 3], fill=255)
+    mask = mask.filter(ImageFilter.GaussianBlur(radius=1))
+    crop.putalpha(mask)
+    crop.save(out_png, "PNG")
+    return out_png
+
+
 def render_koplo_album_video(
     deck_pngs: list[Path],
     chapters: list[dict],
     master_audio: Path,
     total_dur: float,
     out_mp4: Path,
-    fps: int = 12,
+    fps: int = 24,
+    ass_path: Path | None = None,
 ):
     """
-    Bulletproof OOM-Immune Multi-Hour 1080p Renderer:
-      1. Renders each track chapter independently (~180 MB RAM max, freed after every track -> supports 1-10 hour videos!)
-         with LIVE Bass-Reactive Frequency Equalizer Bars + continuous Album Progress Bar!
+    Bulletproof OOM-Immune Multi-Hour 1080p Studio Renderer:
+      1. Renders each track chapter independently (~180 MB RAM max) at smooth 24fps with:
+         - Glowing Segmented LED Frequency Equalizer Bars (not flat solid yellow blob!)
+         - Smoothly Rotating Subwoofer/Vinyl Center Disc
+         - Continuous Glowing Album Progress Bar
+         - Optional Synced Karaoke Lyrics Overlay (ASS) for Cover Videos
       2. Stream-copies (`-c:v copy`) all rendered video segments with the seamless master audio in ~4 seconds!
     """
     t0 = time.time()
     work_dir = out_mp4.parent
     segs_dir = work_dir / f"_vsegs_{os.getpid()}"
     segs_dir.mkdir(parents=True, exist_ok=True)
+    led_mask_png = _create_led_eq_mask(segs_dir / "_led_mask.png", 996, 188)
 
-    print(f"  🎬 Merender {len(deck_pngs)} segmen 1080p ({total_dur/60:.2f} menit @ {fps} fps, hemat RAM)...", flush=True)
+    print(f"  🎬 Merender {len(deck_pngs)} segmen 1080p ({total_dur/60:.2f} menit @ {fps} fps, LED Spectrum + Spinning Vinyl)...", flush=True)
     seg_files = []
     err_log = segs_dir / "_ffmpeg_err.log"
 
@@ -542,6 +581,7 @@ def render_koplo_album_video(
         seg_d = max(0.5, en - st)
         seg_mp4 = segs_dir / f"seg_{i+1:03d}.mp4"
         seg_wav = segs_dir / f"seg_{i+1:03d}.wav"
+        vinyl_png = _extract_circular_vinyl_from_deck(png, segs_dir / f"_vinyl_{i+1:03d}.png")
 
         # 1. Slice clean zero-offset PCM WAV for this exact segment
         subprocess.run(
@@ -553,18 +593,24 @@ def render_koplo_album_video(
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True,
         )
 
-        # 2. Decode PNG only ONCE (no -loop 1 demuxer!), clone AVFrame in RAM via loop=-1:size=1,
-        #    pad audio with apad so showfreqs never starves, and trim every branch to exact seg_d!
+        # 2. Composite glowing segmented LED EQ bars + rotating vinyl disc + glowing progress bar
         fc = (
             f"[0:v]split=2[deck0][mask0];"
             f"[deck0]format=yuv420p,loop=loop=-1:size=1:start=0,fps={fps},trim=duration={seg_d:.3f},setpts=PTS-STARTPTS[vbase];"
             f"[mask0]crop=76:20:0:944,format=yuv420p,loop=loop=-1:size=1:start=0,fps={fps},trim=duration={seg_d:.3f},setpts=PTS-STARTPTS[vmask];"
+            f"[2:v]format=rgba,loop=loop=-1:size=1:start=0,fps={fps},trim=duration={seg_d:.3f},setpts=PTS-STARTPTS[ledgrid];"
+            f"[3:v]format=rgba,loop=loop=-1:size=1:start=0,fps={fps},trim=duration={seg_d:.3f},setpts=PTS-STARTPTS,"
+            f"rotate=a='t*0.72':c=none[vdisc];"
             f"[1:a]aformat=channel_layouts=stereo,apad,"
-            f"showfreqs=s=249x188:mode=bar:fscale=log:ascale=log:win_size=1024:averaging=2:colors=0xFFE066|0xFF6B2B,"
+            f"showfreqs=s=96x188:mode=bar:fscale=log:ascale=log:win_size=2048:averaging=3:colors=0xFFE46B|0xFF5A2A,"
             f"fps={fps},trim=duration={seg_d:.3f},setpts=PTS-STARTPTS,"
-            f"scale=996:188:flags=neighbor,format=rgba,colorkey=0x000000:0.06:0.06,colorchannelmixer=aa=0.96[spec];"
+            f"scale=996:188:flags=neighbor,format=rgba,colorkey=0x000000:0.06:0.06,split=2[sp_raw][sp_glow_in];"
+            f"[sp_glow_in]boxblur=6:1,colorchannelmixer=aa=0.45[sp_glow];"
+            f"[sp_raw][ledgrid]overlay=0:0:shortest=1[sp_led];"
             f"color=c=0xFFE066:s=1040x12:r={fps}:d={seg_d:.3f},format=rgba[pbar];"
-            f"[vbase][spec]overlay=x=98:y=718:shortest=1[v1];"
+            f"[vbase][vdisc]overlay=x=114:y=190:shortest=1[v0];"
+            f"[v0][sp_glow]overlay=x=98:y=718:shortest=1[v1a];"
+            f"[v1a][sp_led]overlay=x=98:y=718:shortest=1[v1];"
             f"[v1][pbar]overlay=x='76 - 1040 + 1040*(({st:.3f}+t)/{max(1.0, total_dur):.3f})':y=948:shortest=1[v2];"
             f"[v2][vmask]overlay=x=0:y=944:shortest=1,format=yuv420p[vout]"
         )
@@ -573,11 +619,13 @@ def render_koplo_album_video(
             "ffmpeg", "-nostdin", "-y",
             "-i", str(png),
             "-i", str(seg_wav),
+            "-i", str(led_mask_png),
+            "-i", str(vinyl_png),
             "-filter_complex", fc,
             "-map", "[vout]", "-an",
             "-t", f"{seg_d:.3f}",
             "-c:v", "libx264", "-profile:v", "main", "-level:v", "4.0",
-            "-preset", "superfast", "-tune", "stillimage", "-crf", "24",
+            "-preset", "superfast", "-crf", "23",
             "-r", str(fps), "-pix_fmt", "yuv420p",
             str(seg_mp4),
         ]
@@ -586,6 +634,7 @@ def render_koplo_album_video(
             rc = subprocess.call(cmd, stdout=subprocess.DEVNULL, stderr=ef)
         try:
             seg_wav.unlink(missing_ok=True)
+            vinyl_png.unlink(missing_ok=True)
         except OSError:
             pass
         if rc != 0:
@@ -594,23 +643,41 @@ def render_koplo_album_video(
         seg_files.append(seg_mp4)
         print(f"    ✓ Segmen {i+1:02d}/{len(deck_pngs)} ({seg_d:.1f}s) selesai dalam {time.time()-ts:.1f}s", flush=True)
 
-    # Lossless stream-copy concat of all video segments + single continuous master audio!
+    # Lossless stream-copy concat of all video segments + single continuous master audio (or burn synced ASS lyrics if provided)
     concat_txt = segs_dir / "_vsegs_concat.txt"
     concat_lines = [f"file '{p.resolve().as_posix()}'" for p in seg_files]
     concat_txt.write_text("\n".join(concat_lines) + "\n", encoding="utf-8")
 
-    mux_cmd = [
-        "ffmpeg", "-nostdin", "-y",
-        "-f", "concat", "-safe", "0", "-i", str(concat_txt),
-        "-i", str(master_audio),
-        "-map", "0:v", "-map", "1:a",
-        "-c:v", "copy",
-        "-c:a", "aac", "-ar", "48000", "-ac", "2", "-b:a", "192k",
-        "-shortest", "-movflags", "+faststart",
-        str(out_mp4),
-    ]
-    with err_log.open("w", encoding="utf-8") as ef:
-        rc = subprocess.call(mux_cmd, stdout=subprocess.DEVNULL, stderr=ef)
+    if ass_path and ass_path.exists():
+        # Copy ASS next to concat_txt so relative filename works cross-platform on Windows & Linux
+        local_ass = segs_dir / "lyrics.ass"
+        shutil.copy2(ass_path, local_ass)
+        mux_cmd = [
+            "ffmpeg", "-nostdin", "-y",
+            "-f", "concat", "-safe", "0", "-i", str(concat_txt.name),
+            "-i", str(master_audio.resolve()),
+            "-vf", f"ass={local_ass.name}",
+            "-map", "0:v", "-map", "1:a",
+            "-c:v", "libx264", "-preset", "veryfast", "-crf", "22", "-pix_fmt", "yuv420p",
+            "-c:a", "aac", "-ar", "48000", "-ac", "2", "-b:a", "192k",
+            "-shortest", "-movflags", "+faststart",
+            str(out_mp4.resolve()),
+        ]
+        with err_log.open("w", encoding="utf-8") as ef:
+            rc = subprocess.call(mux_cmd, cwd=str(segs_dir), stdout=subprocess.DEVNULL, stderr=ef)
+    else:
+        mux_cmd = [
+            "ffmpeg", "-nostdin", "-y",
+            "-f", "concat", "-safe", "0", "-i", str(concat_txt),
+            "-i", str(master_audio),
+            "-map", "0:v", "-map", "1:a",
+            "-c:v", "copy",
+            "-c:a", "aac", "-ar", "48000", "-ac", "2", "-b:a", "192k",
+            "-shortest", "-movflags", "+faststart",
+            str(out_mp4),
+        ]
+        with err_log.open("w", encoding="utf-8") as ef:
+            rc = subprocess.call(mux_cmd, stdout=subprocess.DEVNULL, stderr=ef)
     if rc != 0:
         err_tail = err_log.read_text(encoding="utf-8", errors="replace")[-1500:]
         raise RuntimeError(f"FFmpeg final mux error:\n{err_tail}")

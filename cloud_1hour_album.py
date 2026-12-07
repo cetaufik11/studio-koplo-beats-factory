@@ -162,14 +162,16 @@ def _plan_single_track_gemini(idx: int, theme_key: str, used_titles: list[str], 
             f"Buat 1 lagu 100% ORIGINAL bergaya {cfg['mood']} untuk Full Album 1 Jam channel YouTube 'Studio Koplo Beats'.\n"
             f"Jangan ulangi judul ini: {avoid}\n"
             "PENTING: Jangan menyalin lirik lagu berhak cipta! Buat lirik & judul 100% BARU yang super relate, "
-            "emosional, catchy seperti lagu Koplo Jawa viral TikTok (campuran Bahasa Indonesia & Jawa ringan yang mudah dinyanyikan).\n"
+            "emosional, puitis, catchy seperti lagu Koplo Jawa viral (Denny Caknan / Guyon Waton / Aftershine).\n"
+            "ATURAN JUDUL: DILARANG memulai judul dengan kata 'Kopling' atau 'Gass' atau akhiran 'Pt. X'. "
+            "Gunakan judul romantis/puitis Jawa atau Indonesia yang elegan (contoh: 'Lintang Wengi', 'Sisa Rindu', 'Dalan Sepi', 'Langit Mendung', 'Tatu Lawas').\n"
             "Kembalikan HANYA JSON valid:\n"
             '{"title": "Judul Keren 2-4 Kata (Jawa/Indo)", '
             '"style_extra": "3-5 keyword instrumen/vokal tambahan Bahasa Inggris", '
             '"lyrics": "Lirik lengkap berdurasi 3.5-4 menit format: [verse] 4 baris, [chorus] 4-6 baris super catchy, '
             '[verse] 4 baris, [chorus] 4-6 baris, [bridge] 4 baris, [chorus] 4-6 baris."}'
         )
-        for model_name in ("gemini-2.5-flash", "gemini-2.5-flash-lite"):
+        for model_name in ("gemini-3.5-flash", "gemini-3.7-flash", "gemini-3.8-flash", "gemini-2.5-flash-lite"):
             for k in keys[:3]:
                 try:
                     c = genai.Client(api_key=k, http_options={"api_version": "v1beta", "timeout": 25000})
@@ -179,12 +181,14 @@ def _plan_single_track_gemini(idx: int, theme_key: str, used_titles: list[str], 
                         config=types.GenerateContentConfig(response_mime_type="application/json"),
                     )
                     raw = re.sub(r"^```(?:json)?\s*|\s*```$", "", (r.text or "").strip())
+                    raw = re.sub(r",\s*([}\]])", r"\1", raw)
                     d = json.loads(raw)
                     if d.get("title") and d.get("lyrics"):
+                        clean_title = re.sub(r"^(?:Kopling|Gass)\s+", "", d["title"].strip(), flags=re.I)
                         return {
                             "index": idx + 1,
                             "theme": theme_key,
-                            "title": d["title"].strip(),
+                            "title": clean_title or d["title"].strip(),
                             "subtitle": f"Koplo Jawa Original · {bpm} BPM",
                             "mood": cfg["mood"],
                             "bpm": bpm,
@@ -194,10 +198,17 @@ def _plan_single_track_gemini(idx: int, theme_key: str, used_titles: list[str], 
                 except Exception as e:
                     print(f"  ⚠️ Track {idx+1} planner retry ({model_name}): {str(e)[:70]}", flush=True)
 
+    poetic_fallbacks = [
+        "Lintang Wengi", "Dalan Sepi", "Sisa Rindu", "Langit Jogja", "Tatu Lawas",
+        "Angin Sore", "Kembang Rantau", "Janji Palsu", "Pantai Kidul", "Malam Panjang",
+        "Rasa Ketinggal", "Tembang Sunyi", "Cahaya Kota", "Sepi Tanpa Kowe", "Langkah Pulang",
+        "Udan Gerimis", "Rindu Kampung", "Bayangan Semu", "Senja Merapi", "Cerita Lama",
+    ]
+    fb_title = poetic_fallbacks[idx % len(poetic_fallbacks)]
     return {
         "index": idx + 1,
         "theme": theme_key,
-        "title": f"{cfg['default_title']} Pt. {idx + 1}",
+        "title": fb_title,
         "subtitle": f"Koplo Jawa Original · {bpm} BPM",
         "mood": cfg["mood"],
         "bpm": bpm,

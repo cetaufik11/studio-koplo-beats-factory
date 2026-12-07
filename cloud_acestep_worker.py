@@ -436,7 +436,7 @@ def plan_song_spec(idx: int, theme_key: str = "", use_default_showcase: bool = F
             '"style_extra": "3-5 keyword instrumen/vokal tambahan Bahasa Inggris", '
             '"lyrics": "Lirik lengkap format [verse] 4 baris, [chorus] 4-6 baris super catchy & nempel di telinga, [verse] 4 baris, [chorus] 4-6 baris."}'
         )
-        for model_name in ("gemini-2.5-flash", "gemini-2.5-flash-lite"):
+        for model_name in ("gemini-3.5-flash", "gemini-3.7-flash", "gemini-3.8-flash", "gemini-2.5-flash-lite"):
             for k in keys[:3]:
                 try:
                     c = genai.Client(api_key=k, http_options={"api_version": "v1beta", "timeout": 25000})
@@ -550,24 +550,25 @@ def transcribe_ref_lyrics_gemini(ref_wav: Path) -> str:
         from google import genai
         from google.genai import types
         for key in keys[:4]:
-            try:
-                client = genai.Client(api_key=key)
-                resp = client.models.generate_content(
-                    model="gemini-2.5-flash",
-                    contents=[
-                        types.Part.from_bytes(data=audio_bytes, mime_type="audio/mp3"),
-                        (
-                            "Transkripsikan lirik lagu dalam audio ini secara akurat (Bahasa Jawa/Indonesia). "
-                            "Format dengan tag [verse] dan [chorus]. Kembalikan HANYA liriknya tanpa penjelasan."
-                        ),
-                    ],
-                )
-                txt = (resp.text or "").strip()
-                if len(txt) > 30:
-                    print(f"  📝 Transkripsi lirik referensi OK ({len(txt)} chars)", flush=True)
-                    return txt
-            except Exception as e:
-                print(f"  ⚠️ Transkripsi retry: {str(e)[:80]}", flush=True)
+            for model_name in ("gemini-3.5-flash", "gemini-3.7-flash", "gemini-2.5-flash-lite"):
+                try:
+                    client = genai.Client(api_key=key, http_options={"api_version": "v1beta", "timeout": 45000})
+                    resp = client.models.generate_content(
+                        model=model_name,
+                        contents=[
+                            types.Part.from_bytes(data=audio_bytes, mime_type="audio/mp3"),
+                            (
+                                "Transkripsikan lirik lagu dalam audio ini secara akurat (Bahasa Jawa/Indonesia). "
+                                "Format dengan tag [verse] dan [chorus]. Kembalikan HANYA liriknya tanpa penjelasan."
+                            ),
+                        ],
+                    )
+                    txt = (resp.text or "").strip()
+                    if len(txt) > 30:
+                        print(f"  📝 Transkripsi lirik referensi OK ({model_name}, {len(txt)} chars)", flush=True)
+                        return txt
+                except Exception as e:
+                    print(f"  ⚠️ Transkripsi retry ({model_name}): {str(e)[:80]}", flush=True)
     except Exception as e:
         print(f"  ⚠️ Transkripsi dilewati: {str(e)[:80]}", flush=True)
     return ""

@@ -98,8 +98,12 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: |
+          export OMP_NUM_THREADS=4
+          export MKL_NUM_THREADS=4
+          export PYTORCH_NO_CUDA_MEMORY_CACHING=1
           LM_FLAG=""
-          if [ "${{ inputs.use_lm }}" = "true" ]; then LM_FLAG="--use-lm"; fi
+          # Auto-disable 5Hz-LM on CPU when in cover mode to prevent 16GB runner OOM crash
+          if [ "${{ inputs.use_lm }}" = "true" ] && [ -z "${{ inputs.cover_telegram_file_id }}" ]; then LM_FLAG="--use-lm"; fi
           TG_FLAG=""
           if [ "${{ inputs.send_telegram }}" = "true" ]; then TG_FLAG="--send-telegram"; fi
           SH_FLAG=""
